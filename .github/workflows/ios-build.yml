@@ -73,8 +73,9 @@ jobs:
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
           security list-keychain -d user -s "$KEYCHAIN_PATH" $(security list-keychains -d user | sed -e 's/^[[:space:]]*//' -e 's/"//g')
 
-          pip3 install --quiet pyjwt cryptography requests
-          python3 - << 'PYEOF'
+          python3 -m venv "$RUNNER_TEMP/pyvenv"
+          "$RUNNER_TEMP/pyvenv/bin/pip" install --quiet pyjwt cryptography requests
+          "$RUNNER_TEMP/pyvenv/bin/python" - << 'PYEOF'
           import os, re, time, base64, jwt, requests
 
           key_id = os.environ['APP_STORE_CONNECT_KEY_ID'].strip()
