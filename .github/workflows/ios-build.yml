@@ -8,7 +8,7 @@ on:
 jobs:
   build-and-upload-ios:
     name: Archive Signed IPA & Upload to App Store Connect
-    runs-on: macos-15
+    runs-on: macos-latest
     timeout-minutes: 45
     env:
       APP_STORE_CONNECT_API_KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
@@ -35,6 +35,12 @@ jobs:
 
       - name: 4. Resolve Native Dependencies (Capacitor SPM / CocoaPods) & Bump Build Number
         run: |
+          XCODE26=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -n 1 || true)
+          if [ -n "$XCODE26" ]; then
+            echo "Selecting Xcode 26: $XCODE26"
+            sudo xcode-select -s "$XCODE26/Contents/Developer"
+          fi
+          xcodebuild -version
           /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString 1.0.0" ios/App/App/Info.plist || true
           /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${{ github.run_number }}" ios/App/App/Info.plist || true
 
