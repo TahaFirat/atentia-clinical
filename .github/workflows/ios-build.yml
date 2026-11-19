@@ -171,6 +171,8 @@ jobs:
       - name: 6. Archive Release Build & Export Signed IPA
         run: |
           set -euo pipefail
+          sed -i '' "s/CURRENT_PROJECT_VERSION = 1;/CURRENT_PROJECT_VERSION = ${{ github.run_number }};/g" ios/App/App.xcodeproj/project.pbxproj
+          sed -i '' "s/PROVISIONING_PROFILE_SPECIFIER = ATENTIA_AppStore_Dist;/PROVISIONING_PROFILE_SPECIFIER = \"${PROFILE_NAME}\";/g" ios/App/App.xcodeproj/project.pbxproj
           cd ios/App
 
           xcodebuild $XCODE_TARGET_FLAG \
@@ -178,13 +180,6 @@ jobs:
             -configuration Release \
             -sdk iphoneos \
             -destination 'generic/platform=iOS' \
-            MARKETING_VERSION="1.0.0" \
-            CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
-            PRODUCT_BUNDLE_IDENTIFIER="ch.atentia.clinical" \
-            DEVELOPMENT_TEAM="$TEAM_ID" \
-            CODE_SIGN_STYLE="Manual" \
-            CODE_SIGN_IDENTITY="Apple Distribution" \
-            PROVISIONING_PROFILE_SPECIFIER="$PROFILE_NAME" \
             -archivePath "$RUNNER_TEMP/App.xcarchive" \
             clean archive
 
