@@ -259,6 +259,94 @@ export const ARENA_GAMES: readonly GameMetadata[] = [
     durationLabel: { tr: '45 sn', en: '45s' },
   },
   {
+    id: 'PATH_FINDER',
+    category: 'AGILITY',
+    accentHex: '#0891B2',
+    softBgClass: 'bg-cyan-500/12',
+    textColorClass: 'text-cyan-600 dark:text-cyan-400',
+    title: { tr: 'Yol Çizici: İz Bağlantısı', en: 'Path Finder: Trail Link' },
+    tagline: {
+      tr: 'Engellere çarpmadan hedefleri sırayla kesintisiz bağla',
+      en: 'Connect numbered waypoints in order without hitting walls',
+    },
+    howToPlay: {
+      tr: '1 numaralı noktadan başla; komşu karelere adım adım dokunarak duvarlara (#) ve kendi izine çarpmadan tüm sayıları sırayla birleştir!',
+      en: 'Start at waypoint 1 and tap adjacent tiles step by step to link all numbers in order without hitting walls (#) or crossing your own trail!',
+    },
+    mutatorBadges: {
+      tr: ['4×4 → 5×5 Harita', 'Kilitli Duvarlar (#)', '1→5 Sıralı Rota'],
+      en: ['4×4 → 5×5 Grid', 'Blocked Walls (#)', '1→5 Ordered Trail'],
+    },
+    citation: 'Reitan (1958) · Spatial Trail Planning',
+    durationLabel: { tr: '5 Tur', en: '5 Waves' },
+  },
+  {
+    id: 'COLOR_CASCADE',
+    category: 'SPEED',
+    accentHex: '#DB2777',
+    softBgClass: 'bg-fuchsia-500/12',
+    textColorClass: 'text-fuchsia-600 dark:text-fuchsia-400',
+    title: { tr: 'Hızlı Ayıklama Şelalesi', en: 'Cascade Sort (Speed)' },
+    tagline: {
+      tr: 'Akan sembolleri doğru sepete saliseler içinde ayıkla',
+      en: 'Sort cascading icons into dynamic target bins at top speed',
+    },
+    howToPlay: {
+      tr: 'Banttan inen en öndeki nesneye bak; ait olduğu SOL SEPET veya SAĞ SEPET düğmesine hızla dokun. Sepetler yer değiştirdiğinde dikkatli ol!',
+      en: 'Check the front item on the conveyor chute and tap LEFT BIN or RIGHT BIN fast—stay sharp when bins swap sides!',
+    },
+    mutatorBadges: {
+      tr: ['Fever x5 Modu', 'Dinamik Sepet Takası', '6 Sembollü Şelale'],
+      en: ['Fever x5 Combo', 'Dynamic Bin Swaps', '6-Icon Cascade'],
+    },
+    citation: 'Monsell (2003) · Rapid Categorization',
+    durationLabel: { tr: '45 sn', en: '45s' },
+  },
+  {
+    id: 'DIGIT_SPAN',
+    category: 'MEMORY',
+    accentHex: '#8B5CF6',
+    softBgClass: 'bg-purple-500/12',
+    textColorClass: 'text-purple-600 dark:text-purple-400',
+    title: { tr: 'Şifre Kasası: Sayı Hafızası', en: 'Vault Code (Digit Span)' },
+    tagline: {
+      tr: '4–8 haneli şifreyi zihninde tut, ters çevir veya sırala',
+      en: 'Hold, reverse, or sort 4–8 digit vault codes in working memory',
+    },
+    howToPlay: {
+      tr: '1.6 saniye parlayan kasa şifresini ezberle! Aktif kurala göre düz sırayla, sondan başa (ters) veya küçükten büyüğe sıralayarak tuşla.',
+      en: 'Memorize the vault code flashed for 1.6s, then enter it forward, in reverse (last to first), or sorted smallest to largest!',
+    },
+    mutatorBadges: {
+      tr: ['Düz Sırayla Gir', 'Ters Sıra (Sondan Başa)', 'Küçükten Büyüğe Sırala'],
+      en: ['Forward Span', 'Reverse Span', 'Ascending Sort'],
+    },
+    citation: 'Wechsler (2008) · Baddeley Working Memory',
+    durationLabel: { tr: '5 Tur', en: '5 Waves' },
+  },
+  {
+    id: 'PERIPHERAL_RADAR',
+    category: 'ATTENTION',
+    accentHex: '#0284C7',
+    softBgClass: 'bg-sky-500/12',
+    textColorClass: 'text-sky-600 dark:text-sky-400',
+    title: { tr: 'Çevresel Radar (UFOV)', en: 'Peripheral Radar (UFOV)' },
+    tagline: {
+      tr: 'Merkezi ve 8 dış radar bölgesini aynı anda yakala',
+      en: 'Capture center symbol and outer radar ping simultaneously',
+    },
+    howToPlay: {
+      tr: 'Gözünü merkezde tut! 350 ms boyunca hem merkezde bir sembol (★ veya ◆) hem de 8 dış bölgeden birinde uydu sinyali parlayacak; önce bölgeyi, sonra sembolü seç.',
+      en: 'Fixate on the center! Both a center symbol (★ or ◆) and an outer ping in 1 of 8 radar sectors flash for 350ms—tap the sector first, then the symbol!',
+    },
+    mutatorBadges: {
+      tr: ['350ms Çift Odak', '8 Yönlü Uydu Radarı', 'Çeldirici Parazit Modu'],
+      en: ['350ms Dual Flash', '8-Sector Radar', 'Clutter Distractors'],
+    },
+    citation: 'Ball & Owsley (1993) · UFOV Paradigm',
+    durationLabel: { tr: '8 Tarama', en: '8 Sweeps' },
+  },
+  {
     id: 'FOCUS_STUDIO',
     category: 'FOCUS_RESET',
     accentHex: '#0D9488',
@@ -305,16 +393,20 @@ export function buildProceduralDailyWorkout(
   shuffleOffset = 0
 ): DailyWorkoutItem[] {
   const priorityPools: Record<CognitiveAxisKey, ArenaGameId[]> = {
-    IMPULSE_INHIBITION: ['STROOP_CLASH', 'IMPULSE_SHIELD', 'FLANKER_SWARM'],
-    VIGILANCE_STABILITY: ['SCHULTE_GRID', 'ODD_ONE_OUT', 'TWIN_FINDER'],
-    COGNITIVE_FLEXIBILITY: ['RULE_SHIFTER', 'MIND_SCALE', 'SYMBOL_SNAP'],
-    INTENTION_WORKING_MEMORY: ['MEMORY_MATRIX', 'SEQUENCE_TRAIL', 'SYMBOL_SNAP'],
+    IMPULSE_INHIBITION: ['STROOP_CLASH', 'IMPULSE_SHIELD', 'FLANKER_SWARM', 'COLOR_CASCADE'],
+    VIGILANCE_STABILITY: ['SCHULTE_GRID', 'ODD_ONE_OUT', 'TWIN_FINDER', 'PERIPHERAL_RADAR'],
+    COGNITIVE_FLEXIBILITY: ['RULE_SHIFTER', 'MIND_SCALE', 'SYMBOL_SNAP', 'PATH_FINDER'],
+    INTENTION_WORKING_MEMORY: ['MEMORY_MATRIX', 'SEQUENCE_TRAIL', 'DIGIT_SPAN', 'SYMBOL_SNAP'],
   };
 
   const secondaryOrder: ArenaGameId[] = [
     'MEMORY_MATRIX',
     'SCHULTE_GRID',
+    'PATH_FINDER',
     'STROOP_CLASH',
+    'COLOR_CASCADE',
+    'DIGIT_SPAN',
+    'PERIPHERAL_RADAR',
     'MIND_SCALE',
     'ODD_ONE_OUT',
     'SEQUENCE_TRAIL',
@@ -323,6 +415,7 @@ export function buildProceduralDailyWorkout(
     'RULE_SHIFTER',
     'IMPULSE_SHIELD',
     'SYMBOL_SNAP',
+    'FOCUS_STUDIO',
   ];
 
   const seed = dayNumber * 7 + shuffleOffset * 13;

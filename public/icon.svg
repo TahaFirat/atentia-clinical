@@ -1,13 +1,56 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
   <defs>
-    <linearGradient id="bg" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#4338CA"/>
-      <stop offset="100%" stop-color="#2A248C"/>
+    <linearGradient id="obsidianBg" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#06080E" />
+      <stop offset="100%" stop-color="#0D1220" />
     </linearGradient>
+    <linearGradient id="platinumRing" x1="18%" y1="12%" x2="82%" y2="88%">
+      <stop offset="0%" stop-color="#F8FAFC" />
+      <stop offset="50%" stop-color="#CBD5E1" />
+      <stop offset="100%" stop-color="#94A3B8" />
+    </linearGradient>
+    <linearGradient id="refractionRim" x1="30%" y1="12%" x2="68%" y2="88%">
+      <stop offset="0%" stop-color="#38BDF8" />
+      <stop offset="100%" stop-color="#34D399" />
+    </linearGradient>
+    <radialGradient id="sparkCore" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#F8FAFC" />
+      <stop offset="65%" stop-color="#7DD3FC" />
+      <stop offset="100%" stop-color="#38BDF8" />
+    </radialGradient>
+    <clipPath id="ringClip" clipPathUnits="userSpaceOnUse">
+      <path d="M 512.00 170.00 A 342.00 342.00 0 1 1 512.00 854.00 A 342.00 342.00 0 1 1 512.00 170.00 Z M 588.34 321.01 L 705.01 464.13 A 24.00 24.00 0 0 1 707.82 490.15 L 628.65 646.34 A 24.00 24.00 0 0 1 614.32 658.42 L 464.25 704.72 A 24.00 24.00 0 0 1 437.66 695.75 L 344.02 564.88 A 24.00 24.00 0 0 1 340.42 544.49 L 386.36 379.10 A 24.00 24.00 0 0 1 402.42 362.59 L 562.68 313.23 A 24.00 24.00 0 0 1 588.34 321.01 Z" clip-rule="evenodd" />
+    </clipPath>
+    <clipPath id="bevelClip" clipPathUnits="userSpaceOnUse">
+      <path d="M 608.50 304.58 L 725.16 447.71 A 50.00 50.00 0 0 1 731.01 501.90 L 651.84 658.09 A 50.00 50.00 0 0 1 621.99 683.26 L 471.92 729.56 A 50.00 50.00 0 0 1 416.51 710.88 L 322.88 580.01 A 50.00 50.00 0 0 1 315.37 537.53 L 361.31 372.14 A 50.00 50.00 0 0 1 394.76 337.74 L 555.03 288.38 A 50.00 50.00 0 0 1 608.50 304.58 Z M 588.34 321.01 L 705.01 464.13 A 24.00 24.00 0 0 1 707.82 490.15 L 628.65 646.34 A 24.00 24.00 0 0 1 614.32 658.42 L 464.25 704.72 A 24.00 24.00 0 0 1 437.66 695.75 L 344.02 564.88 A 24.00 24.00 0 0 1 340.42 544.49 L 386.36 379.10 A 24.00 24.00 0 0 1 402.42 362.59 L 562.68 313.23 A 24.00 24.00 0 0 1 588.34 321.01 Z" clip-rule="evenodd" />
+    </clipPath>
   </defs>
-  <rect width="128" height="128" rx="28" fill="url(#bg)"/>
-  <circle cx="64" cy="64" r="46.7" fill="#FFFFFF" fill-opacity="0.11"/>
-  <path d="M 35.2 94.1 L 64 32.6 L 92.8 94.1" fill="none" stroke="#FFFFFF" stroke-width="12.5" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="64" cy="73.6" r="12.5" fill="#FFC226"/>
-  <circle cx="94.1" cy="39.0" r="6.6" fill="#34D399"/>
+
+  <rect width="1024" height="1024" fill="url(#obsidianBg)" />
+  <circle cx="512" cy="526" r="350" fill="#020409" fill-opacity="0.52" />
+  <path d="M 588.34 321.01 L 705.01 464.13 A 24.00 24.00 0 0 1 707.82 490.15 L 628.65 646.34 A 24.00 24.00 0 0 1 614.32 658.42 L 464.25 704.72 A 24.00 24.00 0 0 1 437.66 695.75 L 344.02 564.88 A 24.00 24.00 0 0 1 340.42 544.49 L 386.36 379.10 A 24.00 24.00 0 0 1 402.42 362.59 L 562.68 313.23 A 24.00 24.00 0 0 1 588.34 321.01 Z" fill="#060A13" />
+
+  <g clip-path="url(#ringClip)">
+    <rect x="160" y="160" width="704" height="704" fill="url(#platinumRing)" />
+    <g clip-path="url(#bevelClip)">
+    <polygon points="569.7,336.2 691.5,-65.8 1104.0,434.3 686.4,479.3" fill="#B9C6D5" />
+    <polygon points="686.4,479.3 1104.0,434.3 878.0,956.6 607.2,635.5" fill="#ECF1F6" />
+    <polygon points="607.2,635.5 878.0,956.6 323.0,1079.8 457.2,681.8" fill="#EDF2F7" />
+    <polygon points="457.2,681.8 323.0,1079.8 -50.0,624.1 363.5,550.9" fill="#B5C2D2" />
+    <polygon points="363.5,550.9 -50.0,624.1 108.4,92.7 409.5,385.5" fill="#6D7D92" />
+    <polygon points="409.5,385.5 108.4,92.7 691.5,-65.8 569.7,336.2" fill="#627188" />
+    </g>
+    <line x1="576.70" y1="313.20" x2="615.24" y2="185.95" stroke="#F8FAFC" stroke-opacity="0.22" stroke-width="2.2" />
+    <line x1="710.27" y1="476.72" x2="850.27" y2="461.63" stroke="#F8FAFC" stroke-opacity="0.22" stroke-width="2.2" />
+    <line x1="622.72" y1="653.84" x2="727.22" y2="777.79" stroke="#F8FAFC" stroke-opacity="0.22" stroke-width="2.2" />
+    <line x1="449.51" y1="704.53" x2="404.90" y2="836.80" stroke="#F8FAFC" stroke-opacity="0.22" stroke-width="2.2" />
+    <line x1="339.91" y1="555.09" x2="177.62" y2="583.79" stroke="#F8FAFC" stroke-opacity="0.22" stroke-width="2.2" />
+    <line x1="392.28" y1="368.79" x2="280.60" y2="260.17" stroke="#F8FAFC" stroke-opacity="0.22" stroke-width="2.2" />
+    <path d="M 608.50 304.58 L 725.16 447.71 A 50.00 50.00 0 0 1 731.01 501.90 L 651.84 658.09 A 50.00 50.00 0 0 1 621.99 683.26 L 471.92 729.56 A 50.00 50.00 0 0 1 416.51 710.88 L 322.88 580.01 A 50.00 50.00 0 0 1 315.37 537.53 L 361.31 372.14 A 50.00 50.00 0 0 1 394.76 337.74 L 555.03 288.38 A 50.00 50.00 0 0 1 608.50 304.58 Z" fill="none" stroke="#F8FAFC" stroke-opacity="0.45" stroke-width="2.4" />
+    <path d="M 588.34 321.01 L 705.01 464.13 A 24.00 24.00 0 0 1 707.82 490.15 L 628.65 646.34 A 24.00 24.00 0 0 1 614.32 658.42 L 464.25 704.72 A 24.00 24.00 0 0 1 437.66 695.75 L 344.02 564.88 A 24.00 24.00 0 0 1 340.42 544.49 L 386.36 379.10 A 24.00 24.00 0 0 1 402.42 362.59 L 562.68 313.23 A 24.00 24.00 0 0 1 588.34 321.01 Z" fill="none" stroke="url(#refractionRim)" stroke-width="13" stroke-linejoin="round" />
+    <circle cx="512" cy="512" r="341" fill="none" stroke="#FFFFFF" stroke-opacity="0.28" stroke-width="2.5" />
+  </g>
+
+  <circle cx="610.84" cy="421.41" r="26" fill="#38BDF8" fill-opacity="0.22" />
+  <circle cx="610.84" cy="421.41" r="14" fill="url(#sparkCore)" />
 </svg>

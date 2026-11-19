@@ -25,20 +25,20 @@
 }
 
 [data-theme='dark'] {
-  --bg-primary: #0B1120;
-  --bg-card: #131C31;
-  --bg-elevated: #1C2844;
+  --bg-primary: #070B14;
+  --bg-card: #0F172A;
+  --bg-elevated: #17223B;
   --text-primary: #F8FAFC;
   --text-secondary: #CBD5E1;
-  --border-hairline: #2B3B5E;
+  --border-hairline: #243453;
   --action-fill: #6366F1;
   --action-text: #FFFFFF;
   --accent-primary: #818CF8;
-  --accent-soft: rgba(99, 102, 241, 0.16);
+  --accent-soft: rgba(99, 102, 241, 0.18);
   --signal-optimal: #34D399;
-  --signal-optimal-soft: rgba(16, 185, 129, 0.15);
+  --signal-optimal-soft: rgba(16, 185, 129, 0.16);
   --signal-caution: #FBBF24;
-  --signal-caution-soft: rgba(245, 158, 11, 0.15);
+  --signal-caution-soft: rgba(245, 158, 11, 0.16);
   --signal-deviation: #FB7185;
   --signal-deviation-soft: rgba(244, 63, 94, 0.16);
 }
@@ -82,6 +82,13 @@ body {
   box-shadow: 0 4px 20px -4px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0.04);
 }
 
+.opal-obsidian-card {
+  background: linear-gradient(145deg, #070A12 0%, #0F172A 54%, #111C2D 100%);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  border-radius: 24px;
+  box-shadow: 0 18px 40px -12px rgba(2, 6, 23, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
 .primary-cta {
   background: linear-gradient(135deg, #4F46E5 0%, #2563EB 100%);
   color: #FFFFFF;
@@ -93,6 +100,33 @@ body {
 
 .primary-cta:active {
   transform: scale(0.985);
+}
+
+.opal-cta {
+  background: linear-gradient(135deg, #10B981 0%, #0EA5E9 52%, #4F46E5 100%);
+  color: #FFFFFF;
+  border-radius: 18px;
+  font-weight: 800;
+  box-shadow: 0 14px 30px -8px rgba(16, 185, 129, 0.42), 0 4px 12px rgba(14, 165, 233, 0.25);
+  transition: transform 120ms ease, box-shadow 150ms ease, opacity 150ms ease;
+}
+
+.opal-cta:active {
+  transform: scale(0.985);
+}
+
+.frosted-nav {
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 .clinical-transition {

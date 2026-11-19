@@ -126,6 +126,7 @@ const AppShell: React.FC = () => {
           setProfile(fixture.profile);
           setSessions(fixture.sessions);
           setProtocolDays(fixture.protocolDays);
+          setExerciseHistory(fixture.exerciseHistory);
           setHasProEntitlement(true);
           setCaptureScene(sceneParam);
           setBootstrapped(true);
@@ -265,9 +266,9 @@ const AppShell: React.FC = () => {
     }
   };
 
-  const handlePaywallUnlocked = async (usedAnnualFreeTrial: boolean) => {
+  const handlePaywallUnlocked = async (usedFreeTrial: boolean) => {
     setHasProEntitlement(true);
-    if (usedAnnualFreeTrial) {
+    if (usedFreeTrial) {
       const granted = await requestAndScheduleProtocolReminders(t, true);
       if (granted) {
         await db.userProfile.update(PRIMARY_PROFILE_ID, { notificationsEnabled: true });
@@ -283,6 +284,16 @@ const AppShell: React.FC = () => {
       await db.userProfile.update(PRIMARY_PROFILE_ID, {
         protocolStartedAtEpochMs: Date.now(),
         notificationsEnabled: granted,
+      });
+      await reloadLocalDatabaseState();
+    }
+    setScreen('PROTOCOL_DASHBOARD');
+  };
+
+  const handleContinueBasicFree = async () => {
+    if (profile && profile.protocolStartedAtEpochMs === null) {
+      await db.userProfile.update(PRIMARY_PROFILE_ID, {
+        protocolStartedAtEpochMs: Date.now(),
       });
       await reloadLocalDatabaseState();
     }
@@ -364,8 +375,9 @@ const AppShell: React.FC = () => {
           profile={profile}
           protocolDays={protocolDays}
           sessions={sessions}
-          exerciseHistory={[]}
-          initialTab="EXERCISES"
+          exerciseHistory={exerciseHistory}
+          hasProEntitlement={true}
+          initialTab="SHIELD"
           onToggleBehavioralTask={async () => undefined}
           onCompleteExerciseSession={async () => undefined}
           onStartWeeklyRetest={() => undefined}
@@ -391,9 +403,9 @@ const AppShell: React.FC = () => {
           profile={profile}
           protocolDays={protocolDays}
           sessions={sessions}
-          exerciseHistory={[]}
-          initialTab="PROTOCOL"
-          initialSelectedDay={5}
+          exerciseHistory={exerciseHistory}
+          hasProEntitlement={true}
+          initialTab="EXERCISES"
           onToggleBehavioralTask={async () => undefined}
           onCompleteExerciseSession={async () => undefined}
           onStartWeeklyRetest={() => undefined}
@@ -409,8 +421,10 @@ const AppShell: React.FC = () => {
           profile={profile}
           protocolDays={protocolDays}
           sessions={sessions}
-          exerciseHistory={[]}
-          initialTab="RCI_CHART"
+          exerciseHistory={exerciseHistory}
+          hasProEntitlement={true}
+          initialTab="PROTOCOL"
+          initialSelectedDay={5}
           onToggleBehavioralTask={async () => undefined}
           onCompleteExerciseSession={async () => undefined}
           onStartWeeklyRetest={() => undefined}
@@ -425,6 +439,7 @@ const AppShell: React.FC = () => {
         <TransparencyPaywallScreen
           report={sessions[0]!.report}
           onUnlocked={() => undefined}
+          onContinueBasicFree={() => undefined}
         />
       );
     }
@@ -441,9 +456,7 @@ const AppShell: React.FC = () => {
             void handleSelectAgeBracket(b);
           }}
           hasExistingReport={Boolean(latestSession)}
-          hasActiveProtocol={Boolean(
-            hasProEntitlement && profile.protocolStartedAtEpochMs !== null
-          )}
+          hasActiveProtocol={Boolean(profile.protocolStartedAtEpochMs !== null)}
           onStartAssessment={handleStartNewAssessment}
           onOpenExistingReport={() => {
             if (!latestSession) return;
@@ -557,7 +570,9 @@ const AppShell: React.FC = () => {
           onUnlocked={(usedTrial) => {
             void handlePaywallUnlocked(usedTrial);
           }}
-          onContinueBasicFree={() => setScreen('PROTOCOL_DASHBOARD')}
+          onContinueBasicFree={() => {
+            void handleContinueBasicFree();
+          }}
         />
       );
 

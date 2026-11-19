@@ -3,6 +3,7 @@ import {
   ArrowRight,
   Award,
   CheckCircle2,
+  Eye,
   Play,
   RotateCcw,
   Sparkles,
@@ -24,6 +25,12 @@ import {
   StroopClashGame,
   SymbolSnapGame,
 } from './SpeedAgilityGames';
+import {
+  ColorCascadeGame,
+  DigitSpanGame,
+  PathFinderGame,
+  PeripheralRadarGame,
+} from './LogicWordGames';
 import { FocusStudioGame } from './FocusStudioPlayer';
 import { playVictoryChord } from '../services/soundService';
 import type { ArenaGameId, ExerciseSessionRecord } from '../types/protocol';
@@ -44,6 +51,281 @@ interface ArenaGameModalProps {
   ) => Promise<void>;
   onClose: () => void;
 }
+
+const GameVisualMiniPreview: React.FC<{
+  gameId: ArenaGameId;
+  locale: AppLocale;
+}> = ({ gameId, locale }) => {
+  const isTr = locale === 'tr';
+
+  switch (gameId) {
+    case 'SCHULTE_GRID':
+      return (
+        <div className="flex items-center justify-center gap-1.5">
+          <span className="clinical-metric rounded-lg bg-optimalSoft px-2.5 py-1 text-xs font-extrabold text-optimal">
+            1 ✓
+          </span>
+          <span className="text-xs font-bold text-muted">→</span>
+          <span className="clinical-metric rounded-lg bg-accent px-2.5 py-1 text-xs font-extrabold text-white shadow-sm">
+            2 🎯
+          </span>
+          <span className="text-xs font-bold text-muted">→</span>
+          <span className="clinical-metric rounded-lg border border-hairline bg-card px-2.5 py-1 text-xs font-extrabold text-ink">
+            3
+          </span>
+          <span className="clinical-metric rounded-lg border border-hairline bg-card px-2.5 py-1 text-xs font-extrabold text-ink">
+            4
+          </span>
+        </div>
+      );
+
+    case 'STROOP_CLASH':
+      return (
+        <div className="flex items-center justify-center gap-2.5">
+          <span
+            className="rounded-lg border border-hairline bg-card px-3 py-1 text-sm font-black"
+            style={{ color: '#E11D48' }}
+          >
+            {isTr ? 'MAVİ' : 'BLUE'}
+          </span>
+          <span className="text-xs font-bold text-muted">→</span>
+          <span className="rounded-lg bg-rose-600 px-2.5 py-1 text-xs font-extrabold text-white">
+            {isTr ? 'KIRMIZI ✓' : 'RED INK ✓'}
+          </span>
+        </div>
+      );
+
+    case 'MEMORY_MATRIX':
+      return (
+        <div className="flex items-center justify-center gap-2">
+          <div className="grid grid-cols-3 gap-1">
+            {[true, false, true, false, true, false].map((lit, i) => (
+              <span
+                key={i}
+                className={`flex h-5 w-5 items-center justify-center rounded text-[10px] font-bold ${
+                  lit
+                    ? 'bg-optimal text-white'
+                    : 'border border-hairline bg-card'
+                }`}
+              >
+                {lit ? '★' : ''}
+              </span>
+            ))}
+          </div>
+          <span className="text-xs font-extrabold text-muted">
+            {isTr ? '→ Ezberle & Seç' : '→ Memorize & Tap'}
+          </span>
+        </div>
+      );
+
+    case 'SEQUENCE_TRAIL':
+      return (
+        <div className="flex items-center justify-center gap-1.5">
+          <span className="clinical-metric rounded-lg bg-sky-500 px-2.5 py-1 text-xs font-extrabold text-white">
+            1
+          </span>
+          <span className="text-xs font-bold text-muted">→</span>
+          <span className="clinical-metric rounded-lg bg-sky-500/80 px-2.5 py-1 text-xs font-extrabold text-white">
+            2
+          </span>
+          <span className="text-xs font-bold text-muted">→</span>
+          <span className="clinical-metric rounded-lg bg-sky-500/60 px-2.5 py-1 text-xs font-extrabold text-white">
+            3
+          </span>
+          <span className="ml-1 text-xs font-bold text-muted">
+            {isTr ? '(Sırayı Tekrarla)' : '(Repeat Order)'}
+          </span>
+        </div>
+      );
+
+    case 'FLANKER_SWARM':
+      return (
+        <div className="flex items-center justify-center gap-1.5 font-extrabold">
+          <span className="text-sm text-muted/70">← ←</span>
+          <span className="rounded-lg bg-violet-600 px-2.5 py-0.5 text-sm text-white shadow-sm">
+            →
+          </span>
+          <span className="text-sm text-muted/70">← ←</span>
+          <span className="ml-1.5 rounded-lg bg-optimalSoft px-2 py-0.5 text-xs text-optimal">
+            {isTr ? 'SAĞ ✓' : 'RIGHT ✓'}
+          </span>
+        </div>
+      );
+
+    case 'ODD_ONE_OUT':
+      return (
+        <div className="flex items-center justify-center gap-1.5">
+          {['O', 'O', 'Q', 'O'].map((ch, idx) => (
+            <span
+              key={idx}
+              className={`clinical-metric flex h-7 w-7 items-center justify-center rounded-lg border text-xs font-extrabold ${
+                ch === 'Q'
+                  ? 'border-amber-500 bg-amber-500 text-white shadow-sm'
+                  : 'border-hairline bg-card text-muted'
+              }`}
+            >
+              {ch}
+            </span>
+          ))}
+          <span className="ml-1 text-xs font-bold text-amber-600 dark:text-amber-400">
+            {isTr ? '← Farklı!' : '← Odd!'}
+          </span>
+        </div>
+      );
+
+    case 'SYMBOL_SNAP':
+      return (
+        <div className="flex items-center justify-center gap-2 text-xs font-extrabold">
+          <span className="rounded-lg border border-hairline bg-card px-2.5 py-1 text-ink">
+            {isTr ? 'Önceki: ◆' : 'Prev: ◆'}
+          </span>
+          <span className="rounded-lg border border-blue-500/40 bg-blue-500/12 px-2.5 py-1 text-blue-600 dark:text-blue-300">
+            {isTr ? 'Şimdi: ◆' : 'Now: ◆'}
+          </span>
+          <span className="rounded-lg bg-optimal px-2 py-1 text-white">
+            {isTr ? 'AYNI ✓' : 'SAME ✓'}
+          </span>
+        </div>
+      );
+
+    case 'IMPULSE_SHIELD':
+      return (
+        <div className="flex items-center justify-center gap-2 text-xs font-extrabold">
+          <span className="rounded-lg bg-optimalSoft px-2.5 py-1 text-optimal">
+            {isTr ? '★ Yeşil: DOKUN ✓' : '★ Green: TAP ✓'}
+          </span>
+          <span className="rounded-lg bg-deviationSoft px-2.5 py-1 text-deviation">
+            {isTr ? '🛡️ Kırmızı: BEKLE ✕' : '🛡️ Red: HOLD ✕'}
+          </span>
+        </div>
+      );
+
+    case 'TWIN_FINDER':
+      return (
+        <div className="flex items-center justify-center gap-1.5 text-xs font-extrabold">
+          <span className="rounded-lg border-2 border-pink-500 bg-pink-500/15 px-2.5 py-1 text-pink-600">
+            ★★ ✓
+          </span>
+          <span className="rounded-lg border border-hairline bg-card px-2.5 py-1 text-muted">
+            ◆◆
+          </span>
+          <span className="rounded-lg border-2 border-pink-500 bg-pink-500/15 px-2.5 py-1 text-pink-600">
+            ★★ ✓
+          </span>
+        </div>
+      );
+
+    case 'MIND_SCALE':
+      return (
+        <div className="flex items-center justify-center gap-2 text-xs font-extrabold">
+          <span className="clinical-metric rounded-lg border-2 border-orange-500 bg-orange-500/15 px-2.5 py-1 text-orange-600 dark:text-orange-300">
+            9 + 7 ✓
+          </span>
+          <span className="text-muted">&gt;</span>
+          <span className="clinical-metric rounded-lg border border-hairline bg-card px-2.5 py-1 text-muted">
+            4 × 3
+          </span>
+        </div>
+      );
+
+    case 'RULE_SHIFTER':
+      return (
+        <div className="flex items-center justify-center gap-1.5 text-xs font-extrabold">
+          <span className="rounded-md bg-indigo-600 px-2 py-0.5 text-white">
+            {isTr ? 'ŞEKİL' : 'SHAPE'}
+          </span>
+          <span className="rounded-lg border border-hairline bg-card px-2 py-0.5 text-rose-500">
+            ★
+          </span>
+          <span className="text-muted">→</span>
+          <span className="rounded-lg border-2 border-optimal bg-optimalSoft px-2 py-0.5 text-sky-600">
+            ★ ✓
+          </span>
+        </div>
+      );
+
+    case 'PATH_FINDER':
+      return (
+        <div className="flex items-center justify-center gap-1.5 text-xs font-extrabold">
+          <span className="clinical-metric rounded-lg bg-optimal px-2 py-1 text-white">
+            1
+          </span>
+          <span className="text-cyan-600">━━</span>
+          <span className="rounded-lg bg-cyan-600 px-2 py-1 text-white">•</span>
+          <span className="text-cyan-600">━━</span>
+          <span className="clinical-metric rounded-lg border-2 border-amber-500 bg-amber-500/15 px-2 py-1 text-amber-600 dark:text-amber-300">
+            2 🎯
+          </span>
+          <span className="ml-1.5 rounded-lg bg-slate-500/20 px-2 py-1 text-muted">
+            # ✕
+          </span>
+        </div>
+      );
+
+    case 'COLOR_CASCADE':
+      return (
+        <div className="flex items-center justify-center gap-1.5 text-xs font-extrabold">
+          <span className="rounded-lg border border-indigo-500/40 bg-card px-2 py-1 text-ink">
+            ← 🍎 💎
+          </span>
+          <span className="rounded-lg bg-fuchsia-600 px-2.5 py-1 text-white shadow-sm">
+            💎 → {isTr ? 'SOL ✓' : 'LEFT ✓'}
+          </span>
+          <span className="rounded-lg border border-fuchsia-500/40 bg-card px-2 py-1 text-ink">
+            ⚡ 🌿 →
+          </span>
+        </div>
+      );
+
+    case 'DIGIT_SPAN':
+      return (
+        <div className="flex items-center justify-center gap-1.5 text-xs font-extrabold">
+          <span className="clinical-metric rounded-lg border border-purple-500/45 bg-purple-500/12 px-2 py-1 text-ink">
+            7·2·9·4
+          </span>
+          <span className="text-purple-600 dark:text-purple-300">
+            {isTr ? '→ Ters →' : '→ Rev →'}
+          </span>
+          <span className="clinical-metric rounded-lg bg-optimal px-2 py-1 text-white">
+            4·9·2·7 ✓
+          </span>
+        </div>
+      );
+
+    case 'PERIPHERAL_RADAR':
+      return (
+        <div className="flex items-center justify-center gap-2 text-xs font-extrabold">
+          <span className="rounded-lg bg-sky-600 px-2.5 py-1 text-white">
+            {isTr ? 'Merkez: ★' : 'Center: ★'}
+          </span>
+          <span className="text-muted">+</span>
+          <span className="rounded-full bg-emerald-500 px-2.5 py-1 text-white">
+            {isTr ? 'Dış: KD ✦' : 'Outer: NE ✦'}
+          </span>
+          <span className="text-sky-600 dark:text-sky-300">
+            {isTr ? '→ 2 Seçim' : '→ 2 Taps'}
+          </span>
+        </div>
+      );
+
+    case 'FOCUS_STUDIO':
+      return (
+        <div className="flex items-center justify-center gap-1.5 text-xs font-extrabold">
+          <span className="rounded-lg bg-teal-500/15 px-2.5 py-1 text-teal-600 dark:text-teal-300">
+            {isTr ? '4sn Al' : '4s In'}
+          </span>
+          <span className="text-muted">→</span>
+          <span className="rounded-lg bg-teal-500/15 px-2.5 py-1 text-teal-600 dark:text-teal-300">
+            {isTr ? '2sn Tut' : '2s Hold'}
+          </span>
+          <span className="text-muted">→</span>
+          <span className="rounded-lg bg-teal-500/15 px-2.5 py-1 text-teal-600 dark:text-teal-300">
+            {isTr ? '6sn Ver' : '6s Out'}
+          </span>
+        </div>
+      );
+  }
+};
 
 export const ArenaGameModal: React.FC<ArenaGameModalProps> = ({
   gameId,
@@ -145,33 +427,46 @@ export const ArenaGameModal: React.FC<ArenaGameModalProps> = ({
         {/* STAGE 1: CLEAR 3-SECOND VISUAL INTRO */}
         {stage === 'INTRO' && (
           <>
-            <main className="my-auto space-y-4 py-4">
-              <div className="app-card p-6 text-center">
+            <main className="my-auto overflow-y-auto py-2">
+              <div className="app-card p-5 text-center">
                 <div
-                  className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl text-white shadow-md"
+                  className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl text-white shadow-md"
                   style={{ backgroundColor: meta.accentHex }}
                 >
-                  <Sparkles className="h-8 w-8" />
+                  <Sparkles className="h-7 w-7" />
                 </div>
 
-                <h1 className="mt-4 text-[25px] font-extrabold tracking-tight text-ink">
+                <h1 className="mt-3.5 text-[23px] font-extrabold tracking-tight text-ink">
                   {meta.title[locale]}
                 </h1>
-                <p className="mt-1 text-[14px] font-semibold text-muted">
+                <p className="mt-1 text-[13.5px] font-semibold text-muted">
                   {meta.tagline[locale]}
                 </p>
 
-                <div className="mt-5 rounded-2xl border-2 border-accent/25 bg-accentSoft p-4 text-left">
+                {/* Live Visual Mini-Preview Banner */}
+                <div className="mt-4 rounded-2xl border border-hairline bg-surface p-3">
+                  <div className="mb-2 inline-flex items-center gap-1 text-[11px] font-extrabold uppercase tracking-wider text-accent">
+                    <Eye className="h-3.5 w-3.5" />
+                    <span>
+                      {locale === 'tr'
+                        ? 'Görsel Örnek / İpucu'
+                        : 'Visual Example / Quick Tip'}
+                    </span>
+                  </div>
+                  <GameVisualMiniPreview gameId={gameId} locale={locale} />
+                </div>
+
+                <div className="mt-3.5 rounded-2xl border-2 border-accent/25 bg-accentSoft p-3.5 text-left">
                   <div className="text-xs font-extrabold uppercase tracking-wide text-accent">
                     {locale === 'tr' ? 'Nasıl Oynanır?' : 'How to Play'}
                   </div>
-                  <p className="mt-1 text-[15.5px] font-bold leading-relaxed text-ink">
+                  <p className="mt-1 text-[14.5px] font-bold leading-relaxed text-ink">
                     {meta.howToPlay[locale]}
                   </p>
                 </div>
 
                 {/* Procedural Mutator Badges */}
-                <div className="mt-4 flex flex-wrap items-center justify-center gap-1.5">
+                <div className="mt-3.5 flex flex-wrap items-center justify-center gap-1.5">
                   {meta.mutatorBadges[locale].map((b, i) => (
                     <span
                       key={i}
@@ -182,7 +477,7 @@ export const ArenaGameModal: React.FC<ArenaGameModalProps> = ({
                   ))}
                 </div>
 
-                <div className="mt-4 flex items-center justify-between rounded-xl bg-surface px-4 py-2.5 text-xs font-bold text-muted">
+                <div className="mt-3.5 flex items-center justify-between rounded-xl bg-surface px-4 py-2.5 text-xs font-bold text-muted">
                   <span>
                     {locale === 'tr' ? 'En Yüksek Skorun:' : 'Personal Best:'}{' '}
                     <strong className="clinical-metric text-ink">{highScore}</strong>
@@ -192,7 +487,7 @@ export const ArenaGameModal: React.FC<ArenaGameModalProps> = ({
               </div>
             </main>
 
-            <footer>
+            <footer className="pt-2">
               <button
                 type="button"
                 onClick={() => setStage('PLAYING')}
@@ -300,6 +595,42 @@ export const ArenaGameModal: React.FC<ArenaGameModalProps> = ({
             )}
             {gameId === 'RULE_SHIFTER' && (
               <RuleShifterGame
+                key={seed}
+                level={activeLevel}
+                variantSeed={seed}
+                locale={locale}
+                onCompleteGame={handleGameComplete}
+              />
+            )}
+            {gameId === 'PATH_FINDER' && (
+              <PathFinderGame
+                key={seed}
+                level={activeLevel}
+                variantSeed={seed}
+                locale={locale}
+                onCompleteGame={handleGameComplete}
+              />
+            )}
+            {gameId === 'COLOR_CASCADE' && (
+              <ColorCascadeGame
+                key={seed}
+                level={activeLevel}
+                variantSeed={seed}
+                locale={locale}
+                onCompleteGame={handleGameComplete}
+              />
+            )}
+            {gameId === 'DIGIT_SPAN' && (
+              <DigitSpanGame
+                key={seed}
+                level={activeLevel}
+                variantSeed={seed}
+                locale={locale}
+                onCompleteGame={handleGameComplete}
+              />
+            )}
+            {gameId === 'PERIPHERAL_RADAR' && (
+              <PeripheralRadarGame
                 key={seed}
                 level={activeLevel}
                 variantSeed={seed}

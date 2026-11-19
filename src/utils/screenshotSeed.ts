@@ -8,7 +8,7 @@ import type {
   PsychometricResponses,
   UserProfileRecord,
 } from '../types/scoring';
-import type { ProtocolDayRecord } from '../types/protocol';
+import type { ExerciseSessionRecord, ProtocolDayRecord } from '../types/protocol';
 
 export type CaptureSceneKey =
   | '01_welcome_lab'
@@ -22,6 +22,7 @@ export function buildCaptureFixtureData(locale: 'tr' | 'en'): {
   profile: UserProfileRecord;
   sessions: AssessmentSessionRecord[];
   protocolDays: ProtocolDayRecord[];
+  exerciseHistory: ExerciseSessionRecord[];
 } {
   const basePsycho: PsychometricResponses = {
     Q1_CFQ: 3,
@@ -251,13 +252,13 @@ export function buildCaptureFixtureData(locale: 'tr' | 'en'): {
   );
 
   const days = buildPersonalized21DayProtocol('IMPULSE_INHIBITION').map((d) =>
-    d.dayNumber <= 3
+    d.dayNumber <= 4
       ? {
           ...d,
           exerciseCompleted: true,
           behavioralTaskCompleted: true,
           isCompleted: true,
-          completedAtEpochMs: Date.now() - (4 - d.dayNumber) * 86400000,
+          completedAtEpochMs: Date.now() - (5 - d.dayNumber) * 86400000,
         }
       : d
   );
@@ -273,7 +274,8 @@ export function buildCaptureFixtureData(locale: 'tr' | 'en'): {
     baselineSessionId: baselineRecord.sessionId,
     latestSessionId: w3.sessionId,
     createdAtIso: '2026-11-01T09:30:00.000Z',
-    totalXp: 840,
+    focusGoal: 'REDUCE_SCROLLING',
+    totalXp: 1180,
     currentStreak: 5,
     unlockedWorkoutDay: 5,
     gameLevels: {
@@ -283,17 +285,54 @@ export function buildCaptureFixtureData(locale: 'tr' | 'en'): {
       SEQUENCE_TRAIL: 3,
       FLANKER_SWARM: 4,
       ODD_ONE_OUT: 3,
+      PATH_FINDER: 4,
+      COLOR_CASCADE: 3,
+      DIGIT_SPAN: 4,
+      PERIPHERAL_RADAR: 3,
     },
     gameHighScores: {
       SCHULTE_GRID: 940,
       STROOP_CLASH: 1120,
       MEMORY_MATRIX: 780,
+      PATH_FINDER: 890,
+      DIGIT_SPAN: 960,
     },
   };
+
+  const exerciseHistory: ExerciseSessionRecord[] = [
+    {
+      id: 'ex-seed-1',
+      dayNumber: 4,
+      exerciseType: 'STROOP_CLASH',
+      durationSec: 45,
+      primaryScorePercent: 94,
+      metrics: { score: 1120 },
+      completedAtEpochMs: Date.now() - 86400000,
+    },
+    {
+      id: 'ex-seed-2',
+      dayNumber: 4,
+      exerciseType: 'SCHULTE_GRID',
+      durationSec: 42,
+      primaryScorePercent: 91,
+      metrics: { score: 940 },
+      completedAtEpochMs: Date.now() - 90000000,
+    },
+    {
+      id: 'ex-seed-3',
+      dayNumber: 3,
+      exerciseType: 'MEMORY_MATRIX',
+      durationSec: 48,
+      primaryScorePercent: 89,
+      metrics: { score: 780 },
+      completedAtEpochMs: Date.now() - 172800000,
+    },
+  ];
 
   return {
     profile,
     sessions: [baselineRecord, w1, w2, w3],
     protocolDays: days,
+    exerciseHistory,
   };
 }

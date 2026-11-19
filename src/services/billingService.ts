@@ -24,6 +24,8 @@ const CACHE_KEY_ENTITLEMENT = 'atentia_entitlement_cache_v1';
 const DB_ENTITLEMENT_ROW_ID = 'primary_entitlement';
 const OFFLINE_GRACE_MS = 72 * 60 * 60 * 1000;
 
+export type PlanIdentifier = '$rc_annual' | '$rc_monthly';
+
 export interface CachedEntitlementState {
   isActive: boolean;
   expirationDateIso: string | null;
@@ -32,14 +34,63 @@ export interface CachedEntitlementState {
 }
 
 export interface NormalizedPlanOption {
-  identifier: '$rc_monthly';
+  identifier: PlanIdentifier;
   productIdentifier: string;
   planIdentifier?: string;
   title: string;
+  subtitle: string;
   priceString: string;
+  monthlyEquivalentString: string;
   dailyEquivalentString: string;
+  savingsBadge: string | null;
   hasThreeDayFreeTrial: boolean;
+  isDefaultSelected: boolean;
   rcPackage: PurchasesPackage | null;
+}
+
+function buildFallbackPlans(
+  locale: AppLocale,
+  platform: string
+): [NormalizedPlanOption, NormalizedPlanOption] {
+  const annualProdId = platform === 'android' ? ANDROID_ANNUAL_ID : IOS_ANNUAL_ID;
+  const monthlyProdId = platform === 'android' ? ANDROID_MONTHLY_ID : IOS_MONTHLY_ID;
+  const isTr = locale === 'tr';
+
+  const annual: NormalizedPlanOption = {
+    identifier: '$rc_annual',
+    productIdentifier: annualProdId,
+    planIdentifier: platform === 'android' ? 'annual-autorenew' : undefined,
+    title: isTr ? 'Yıllık Süper Avantaj' : 'Annual Super Value',
+    subtitle: isTr
+      ? 'İlk 3 Gün Ücretsiz · Ayda sadece ₺41,66'
+      : 'First 3 Days Free · Just $1.66/mo',
+    priceString: isTr ? '₺499,99 / yıl' : '$19.99 / year',
+    monthlyEquivalentString: isTr ? 'Ayda sadece ₺41,66' : 'Just $1.66 / mo',
+    dailyEquivalentString: isTr ? 'Günde sadece ₺1,37' : 'Just $0.05 / day',
+    savingsBadge: isTr ? '%58 Tasarruf' : 'SAVE 58%',
+    hasThreeDayFreeTrial: true,
+    isDefaultSelected: true,
+    rcPackage: null,
+  };
+
+  const monthly: NormalizedPlanOption = {
+    identifier: '$rc_monthly',
+    productIdentifier: monthlyProdId,
+    planIdentifier: platform === 'android' ? 'monthly-autorenew' : undefined,
+    title: isTr ? 'Aylık Esnek' : 'Monthly Flexible',
+    subtitle: isTr
+      ? 'İlk 3 Gün Ücretsiz · İstediğin an iptal'
+      : 'First 3 Days Free · Cancel anytime',
+    priceString: isTr ? '₺99,99 / ay' : '$3.99 / month',
+    monthlyEquivalentString: isTr ? '₺99,99 / ay' : '$3.99 / mo',
+    dailyEquivalentString: isTr ? 'Günde sadece ₺3,33' : 'Just $0.13 / day',
+    savingsBadge: null,
+    hasThreeDayFreeTrial: true,
+    isDefaultSelected: false,
+    rcPackage: null,
+  };
+
+  return [annual, monthly];
 }
 
 class BillingService {
@@ -146,81 +197,140 @@ class BillingService {
     return await this.readCachedEntitlement();
   }
 
-  public async loadSinglePlanOption(locale: AppLocale): Promise<NormalizedPlanOption> {
+  public async loadPlanOptions(locale: AppLocale): Promise<NormalizedPlanOption[]> {
     await this.initialize();
     const platform = Capacitor.getPlatform();
+    const [fallbackAnnual, fallbackMonthly] = buildFallbackPlans(locale, platform);
+    const isTr = locale === 'tr';
 
     if (this.mode === 'REVENUECAT') {
       try {
         const offerings: PurchasesOfferings = await Purchases.getOfferings();
-        const pkg = offerings.current?.monthly ?? offerings.current?.availablePackages[0];
-        if (pkg) {
-          const daily = (pkg.product.price / 30).toFixed(2);
-          return {
-            identifier: '$rc_monthly',
-            productIdentifier: pkg.product.identifier,
-            title: pkg.product.title,
-            priceString: pkg.product.priceString,
-            dailyEquivalentString: `${daily} ${pkg.product.currencyCode}`,
-            hasThreeDayFreeTrial: true,
-            rcPackage: pkg,
-          };
-        }
+        const available = offerings.current?.availablePackages ?? [];
+        const annualPkg =
+          offerings.current?.annual ??
+          available.find(
+            (p) =>
+              p.identifier === '$rc_annual' ||
+              p.product.identifier === IOS_ANNUAL_ID ||
+              p.product.identifier === ANDROID_ANNUAL_ID
+          ) ??
+          null;
+        const monthlyPkg =
+          offerings.current?.monthly ??
+          available.find(
+            (p) =>
+              p.identifier === '$rc_monthly' ||
+              p.product.identifier === IOS_MONTHLY_ID ||
+              p.product.identifier === ANDROID_MONTHLY_ID
+          ) ??
+          null;
+
+        const mappedAnnual: NormalizedPlanOption = annualPkg
+          ? {
+              identifier: '$rc_annual',
+              productIdentifier: annualPkg.product.identifier,
+              planIdentifier: fallbackAnnual.planIdentifier,
+              title: fallbackAnnual.title,
+              subtitle: isTr
+                ? `İlk 3 Gün Ücretsiz · Ayda sadece ${(annualPkg.product.price / 12).toFixed(2)} ${annualPkg.product.currencyCode}`
+                : `First 3 Days Free · Just ${(annualPkg.product.price / 12).toFixed(2)} ${annualPkg.product.currencyCode}/mo`,
+              priceString: `${annualPkg.product.priceString} / ${isTr ? 'yıl' : 'year'}`,
+              monthlyEquivalentString: isTr
+                ? `Ayda sadece ${(annualPkg.product.price / 12).toFixed(2)} ${annualPkg.product.currencyCode}`
+                : `Just ${(annualPkg.product.price / 12).toFixed(2)} ${annualPkg.product.currencyCode}/mo`,
+              dailyEquivalentString: `${(annualPkg.product.price / 365).toFixed(2)} ${annualPkg.product.currencyCode}`,
+              savingsBadge: fallbackAnnual.savingsBadge,
+              hasThreeDayFreeTrial: true,
+              isDefaultSelected: true,
+              rcPackage: annualPkg,
+            }
+          : fallbackAnnual;
+
+        const mappedMonthly: NormalizedPlanOption = monthlyPkg
+          ? {
+              identifier: '$rc_monthly',
+              productIdentifier: monthlyPkg.product.identifier,
+              planIdentifier: fallbackMonthly.planIdentifier,
+              title: fallbackMonthly.title,
+              subtitle: fallbackMonthly.subtitle,
+              priceString: `${monthlyPkg.product.priceString} / ${isTr ? 'ay' : 'month'}`,
+              monthlyEquivalentString: `${monthlyPkg.product.priceString} / ${isTr ? 'ay' : 'mo'}`,
+              dailyEquivalentString: `${(monthlyPkg.product.price / 30).toFixed(2)} ${monthlyPkg.product.currencyCode}`,
+              savingsBadge: null,
+              hasThreeDayFreeTrial: true,
+              isDefaultSelected: false,
+              rcPackage: monthlyPkg,
+            }
+          : fallbackMonthly;
+
+        return [mappedAnnual, mappedMonthly];
       } catch {
-        // Proceed to Native StoreKit 2 query
+        // Proceed to Native StoreKit 2 / Google Play Billing query
       }
     }
 
     if (this.mode === 'NATIVE_STOREKIT') {
-      const targetId = platform === 'android' ? ANDROID_MONTHLY_ID : IOS_MONTHLY_ID;
+      const annualTargetId = platform === 'android' ? ANDROID_ANNUAL_ID : IOS_ANNUAL_ID;
+      const monthlyTargetId = platform === 'android' ? ANDROID_MONTHLY_ID : IOS_MONTHLY_ID;
       try {
         const { products } = await NativePurchases.getProducts({
-          productIdentifiers: [targetId],
+          productIdentifiers: [annualTargetId, monthlyTargetId],
           productType: PURCHASE_TYPE.SUBS,
         });
-        const p = products[0];
-        if (p) {
-          const daily = `${(p.price / 30).toFixed(2)} ${p.currencyCode}`;
-          return {
-            identifier: '$rc_monthly',
-            productIdentifier: p.identifier,
-            planIdentifier: platform === 'android' ? 'monthly-autorenew' : undefined,
-            title:
-              p.title ||
-              (locale === 'tr' ? 'Atentia Pro Tam Erişim' : 'Atentia Pro Full Access'),
-            priceString: p.priceString,
-            dailyEquivalentString: daily,
-            hasThreeDayFreeTrial: true,
-            rcPackage: null,
-          };
-        }
+        const pAnnual = products.find((p) => p.identifier === annualTargetId);
+        const pMonthly = products.find((p) => p.identifier === monthlyTargetId);
+
+        const mappedAnnual: NormalizedPlanOption = pAnnual
+          ? {
+              identifier: '$rc_annual',
+              productIdentifier: pAnnual.identifier,
+              planIdentifier: fallbackAnnual.planIdentifier,
+              title: fallbackAnnual.title,
+              subtitle: isTr
+                ? `İlk 3 Gün Ücretsiz · Ayda sadece ${(pAnnual.price / 12).toFixed(2)} ${pAnnual.currencyCode}`
+                : `First 3 Days Free · Just ${(pAnnual.price / 12).toFixed(2)} ${pAnnual.currencyCode}/mo`,
+              priceString: `${pAnnual.priceString} / ${isTr ? 'yıl' : 'year'}`,
+              monthlyEquivalentString: isTr
+                ? `Ayda sadece ${(pAnnual.price / 12).toFixed(2)} ${pAnnual.currencyCode}`
+                : `Just ${(pAnnual.price / 12).toFixed(2)} ${pAnnual.currencyCode}/mo`,
+              dailyEquivalentString: `${(pAnnual.price / 365).toFixed(2)} ${pAnnual.currencyCode}`,
+              savingsBadge: fallbackAnnual.savingsBadge,
+              hasThreeDayFreeTrial: true,
+              isDefaultSelected: true,
+              rcPackage: null,
+            }
+          : fallbackAnnual;
+
+        const mappedMonthly: NormalizedPlanOption = pMonthly
+          ? {
+              identifier: '$rc_monthly',
+              productIdentifier: pMonthly.identifier,
+              planIdentifier: fallbackMonthly.planIdentifier,
+              title: fallbackMonthly.title,
+              subtitle: fallbackMonthly.subtitle,
+              priceString: `${pMonthly.priceString} / ${isTr ? 'ay' : 'month'}`,
+              monthlyEquivalentString: `${pMonthly.priceString} / ${isTr ? 'ay' : 'mo'}`,
+              dailyEquivalentString: `${(pMonthly.price / 30).toFixed(2)} ${pMonthly.currencyCode}`,
+              savingsBadge: null,
+              hasThreeDayFreeTrial: true,
+              isDefaultSelected: false,
+              rcPackage: null,
+            }
+          : fallbackMonthly;
+
+        return [mappedAnnual, mappedMonthly];
       } catch {
         // Fallback display below
       }
     }
 
-    const prodId = platform === 'android' ? ANDROID_MONTHLY_ID : IOS_MONTHLY_ID;
-    return locale === 'tr'
-      ? {
-          identifier: '$rc_monthly',
-          productIdentifier: prodId,
-          planIdentifier: platform === 'android' ? 'monthly-autorenew' : undefined,
-          title: 'Atentia Pro Tam Erişim',
-          priceString: '₺99,99 / ay',
-          dailyEquivalentString: 'Günde sadece ₺3,33',
-          hasThreeDayFreeTrial: true,
-          rcPackage: null,
-        }
-      : {
-          identifier: '$rc_monthly',
-          productIdentifier: prodId,
-          planIdentifier: platform === 'android' ? 'monthly-autorenew' : undefined,
-          title: 'Atentia Pro Full Access',
-          priceString: '$3.99 / month',
-          dailyEquivalentString: 'Just $0.13 / day',
-          hasThreeDayFreeTrial: true,
-          rcPackage: null,
-        };
+    return [fallbackAnnual, fallbackMonthly];
+  }
+
+  public async loadSinglePlanOption(locale: AppLocale): Promise<NormalizedPlanOption> {
+    const plans = await this.loadPlanOptions(locale);
+    return plans[0]!;
   }
 
   public async purchasePlan(option: NormalizedPlanOption): Promise<{
@@ -286,9 +396,11 @@ class BillingService {
     }
 
     if (!import.meta.env.PROD && Capacitor.getPlatform() === 'web') {
+      // Simulate active 3-day free trial in dev preview mode
+      const trialDays = 3;
       const devState: CachedEntitlementState = {
         isActive: true,
-        expirationDateIso: new Date(Date.now() + 86400000 * 30).toISOString(),
+        expirationDateIso: new Date(Date.now() + 86400000 * trialDays).toISOString(),
         lastVerifiedEpochMs: Date.now(),
         source: 'WEB_DEV_ONLY',
       };

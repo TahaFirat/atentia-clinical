@@ -14,6 +14,10 @@ export type ExerciseType =
   | 'TWIN_FINDER'
   | 'MIND_SCALE'
   | 'RULE_SHIFTER'
+  | 'PATH_FINDER'
+  | 'COLOR_CASCADE'
+  | 'DIGIT_SPAN'
+  | 'PERIPHERAL_RADAR'
   | 'FOCUS_STUDIO';
 
 export type ArenaGameId =
@@ -28,6 +32,10 @@ export type ArenaGameId =
   | 'TWIN_FINDER'
   | 'MIND_SCALE'
   | 'RULE_SHIFTER'
+  | 'PATH_FINDER'
+  | 'COLOR_CASCADE'
+  | 'DIGIT_SPAN'
+  | 'PERIPHERAL_RADAR'
   | 'FOCUS_STUDIO';
 
 export type ArenaCategoryKey =
