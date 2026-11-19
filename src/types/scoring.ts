@@ -169,6 +169,12 @@ export interface AssessmentSessionRecord {
   report: CompositeReport;
 }
 
+export type UserFocusGoalKey =
+  | 'STUDY_EXAM'
+  | 'WORK_PRODUCTIVITY'
+  | 'REDUCE_SCROLLING'
+  | 'SHARP_MEMORY';
+
 export interface UserProfileRecord {
   id: string;
   ageBracket: AgeBracket;
@@ -180,6 +186,21 @@ export interface UserProfileRecord {
   baselineSessionId: string | null;
   latestSessionId: string | null;
   createdAtIso: string;
+  displayName?: string;
+  focusGoal?: UserFocusGoalKey;
+  dailyTargetMinutes?: 5 | 10 | 15;
+  soundEnabled?: boolean;
+  hapticsEnabled?: boolean;
+  totalXp?: number;
+  currentStreak?: number;
+  unlockedWorkoutDay?: number;
+  lastCompletedWorkoutDay?: number;
+  gameLevels?: Record<string, number>;
+  gameHighScores?: Record<string, number>;
+  socialMorning?: boolean;
+  socialMidday?: boolean;
+  socialAfternoon?: boolean;
+  socialNight?: boolean;
 }
 
 export interface EntitlementCacheRecord {

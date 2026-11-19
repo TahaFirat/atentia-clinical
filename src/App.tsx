@@ -24,7 +24,6 @@ import { TelemetryInputScreen } from './screens/TelemetryInputScreen';
 import { TransparencyPaywallScreen } from './screens/TransparencyPaywallScreen';
 import { IntegrityReportScreen } from './screens/IntegrityReportScreen';
 import { ProtocolDashboardScreen } from './screens/ProtocolDashboardScreen';
-import { TaskSwitchCanvas } from './battery/TaskSwitchCanvas';
 import {
   buildCaptureFixtureData,
   type CaptureSceneKey,
@@ -323,6 +322,11 @@ const AppShell: React.FC = () => {
     await reloadLocalDatabaseState();
   };
 
+  const handleUpdateProfileFields = async (patch: Partial<UserProfileRecord>) => {
+    await db.userProfile.update(PRIMARY_PROFILE_ID, patch);
+    setProfile((prev) => (prev ? { ...prev, ...patch } : prev));
+  };
+
   const handleToggleNotificationsPref = async (enabled: boolean) => {
     await db.userProfile.update(PRIMARY_PROFILE_ID, { notificationsEnabled: enabled });
     await reloadLocalDatabaseState();
@@ -356,26 +360,18 @@ const AppShell: React.FC = () => {
     }
     if (captureScene === '02_active_sart_switch') {
       return (
-        <TaskSwitchCanvas
-          sessionId="capture-switch"
-          badgeLabel={t.battery.switchBadge}
-          activeRuleLabel={t.battery.activeRuleLabel}
-          ruleParityTitle={t.battery.ruleParityTitle}
-          ruleMagnitudeTitle={t.battery.ruleMagnitudeTitle}
-          parityLeftMain={t.battery.parityLeftMain}
-          parityLeftSub={t.battery.parityLeftSub}
-          parityRightMain={t.battery.parityRightMain}
-          parityRightSub={t.battery.parityRightSub}
-          magLeftMain={t.battery.magLeftMain}
-          magLeftSub={t.battery.magLeftSub}
-          magRightMain={t.battery.magRightMain}
-          magRightSub={t.battery.magRightSub}
-          leftButtonTitle={t.battery.leftButtonTitle}
-          leftButtonSub={t.battery.leftButtonSub}
-          rightButtonTitle={t.battery.rightButtonTitle}
-          rightButtonSub={t.battery.rightButtonSub}
-          initialHz={120}
-          onComplete={() => undefined}
+        <ProtocolDashboardScreen
+          profile={profile}
+          protocolDays={protocolDays}
+          sessions={sessions}
+          exerciseHistory={[]}
+          initialTab="EXERCISES"
+          onToggleBehavioralTask={async () => undefined}
+          onCompleteExerciseSession={async () => undefined}
+          onStartWeeklyRetest={() => undefined}
+          onOpenLatestReport={() => undefined}
+          onToggleNotificationsPref={async () => undefined}
+          onWipeAllData={async () => undefined}
         />
       );
     }
@@ -561,6 +557,7 @@ const AppShell: React.FC = () => {
           onUnlocked={(usedTrial) => {
             void handlePaywallUnlocked(usedTrial);
           }}
+          onContinueBasicFree={() => setScreen('PROTOCOL_DASHBOARD')}
         />
       );
 
@@ -586,8 +583,11 @@ const AppShell: React.FC = () => {
           protocolDays={protocolDays}
           sessions={sessions}
           exerciseHistory={exerciseHistory}
+          hasProEntitlement={hasProEntitlement}
           onToggleBehavioralTask={handleToggleBehavioralTask}
           onCompleteExerciseSession={handleCompleteExerciseSession}
+          onUpdateProfileFields={handleUpdateProfileFields}
+          onOpenPaywall={() => setScreen('TRANSPARENCY_PAYWALL')}
           onStartWeeklyRetest={handleStartNewAssessment}
           onOpenLatestReport={() => setScreen('INTEGRITY_REPORT')}
           onToggleNotificationsPref={handleToggleNotificationsPref}

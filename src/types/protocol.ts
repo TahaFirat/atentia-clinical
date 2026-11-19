@@ -2,7 +2,41 @@ export type ExerciseType =
   | 'QUIET_EYE'
   | 'ANTI_SACCADE'
   | 'SPATIAL_2BACK'
-  | 'RESONANCE_BREATHING';
+  | 'RESONANCE_BREATHING'
+  | 'SCHULTE_GRID'
+  | 'STROOP_CLASH'
+  | 'MEMORY_MATRIX'
+  | 'SEQUENCE_TRAIL'
+  | 'FLANKER_SWARM'
+  | 'ODD_ONE_OUT'
+  | 'SYMBOL_SNAP'
+  | 'IMPULSE_SHIELD'
+  | 'TWIN_FINDER'
+  | 'MIND_SCALE'
+  | 'RULE_SHIFTER'
+  | 'FOCUS_STUDIO';
+
+export type ArenaGameId =
+  | 'SCHULTE_GRID'
+  | 'STROOP_CLASH'
+  | 'MEMORY_MATRIX'
+  | 'SEQUENCE_TRAIL'
+  | 'FLANKER_SWARM'
+  | 'ODD_ONE_OUT'
+  | 'SYMBOL_SNAP'
+  | 'IMPULSE_SHIELD'
+  | 'TWIN_FINDER'
+  | 'MIND_SCALE'
+  | 'RULE_SHIFTER'
+  | 'FOCUS_STUDIO';
+
+export type ArenaCategoryKey =
+  | 'ALL'
+  | 'ATTENTION'
+  | 'MEMORY'
+  | 'SPEED'
+  | 'AGILITY'
+  | 'FOCUS_RESET';
 
 export type ProtocolWeekPhase = 'FRICTION' | 'CONSOLIDATION' | 'AUTONOMY';
 
@@ -21,6 +55,7 @@ export interface ProtocolDayRecord {
   retestCompleted: boolean;
   isCompleted: boolean;
   completedAtEpochMs: number | null;
+  completedGameIds?: ArenaGameId[];
 }
 
 export interface ExerciseSessionRecord {

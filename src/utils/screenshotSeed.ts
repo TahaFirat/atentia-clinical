@@ -273,6 +273,22 @@ export function buildCaptureFixtureData(locale: 'tr' | 'en'): {
     baselineSessionId: baselineRecord.sessionId,
     latestSessionId: w3.sessionId,
     createdAtIso: '2026-11-01T09:30:00.000Z',
+    totalXp: 840,
+    currentStreak: 5,
+    unlockedWorkoutDay: 5,
+    gameLevels: {
+      SCHULTE_GRID: 4,
+      STROOP_CLASH: 5,
+      MEMORY_MATRIX: 4,
+      SEQUENCE_TRAIL: 3,
+      FLANKER_SWARM: 4,
+      ODD_ONE_OUT: 3,
+    },
+    gameHighScores: {
+      SCHULTE_GRID: 940,
+      STROOP_CLASH: 1120,
+      MEMORY_MATRIX: 780,
+    },
   };
 
   return {

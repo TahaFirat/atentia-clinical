@@ -1,4 +1,5 @@
 import { Capacitor } from '@capacitor/core';
+import { Browser } from '@capacitor/browser';
 import { Preferences } from '@capacitor/preferences';
 import {
   Purchases,
@@ -12,8 +13,10 @@ import { db } from '../db/database';
 import type { AppLocale } from '../types/scoring';
 
 export const ENTITLEMENT_ID = 'cognitive_integrity_pro';
+export const IOS_MONTHLY_ID = 'ch.atentia.clinical.pro.monthly';
 export const IOS_ANNUAL_ID = 'ch.atentia.clinical.pro.annual';
 export const IOS_WEEKLY_ID = 'ch.atentia.clinical.pro.weekly';
+export const ANDROID_MONTHLY_ID = 'atentia_pro_monthly';
 export const ANDROID_ANNUAL_ID = 'atentia_pro_annual';
 export const ANDROID_WEEKLY_ID = 'atentia_pro_weekly';
 
@@ -29,12 +32,12 @@ export interface CachedEntitlementState {
 }
 
 export interface NormalizedPlanOption {
-  identifier: '$rc_annual' | '$rc_weekly';
+  identifier: '$rc_monthly';
   productIdentifier: string;
   planIdentifier?: string;
   title: string;
   priceString: string;
-  pricePerWeekEquivalent: string;
+  dailyEquivalentString: string;
   hasThreeDayFreeTrial: boolean;
   rcPackage: PurchasesPackage | null;
 }
@@ -64,7 +67,6 @@ class BillingService {
         this.mode = 'NATIVE_STOREKIT';
       }
     } else if (platform === 'ios' || platform === 'android') {
-      // Direct native Apple StoreKit 2 / Google Play Billing 7 when RevenueCat key is not set
       this.mode = 'NATIVE_STOREKIT';
     } else {
       this.mode = 'WEB_DEV';
@@ -74,6 +76,25 @@ class BillingService {
 
   public isWebDevPreviewMode(): boolean {
     return !import.meta.env.PROD && Capacitor.getPlatform() === 'web';
+  }
+
+  public async openStoreSubscriptionManagement(): Promise<void> {
+    const platform = Capacitor.getPlatform();
+    const url =
+      platform === 'android'
+        ? 'https://play.google.com/store/account/subscriptions?package=ch.atentia.clinical'
+        : 'https://apps.apple.com/account/subscriptions';
+    if (Capacitor.isNativePlatform()) {
+      try {
+        await Browser.open({ url });
+        return;
+      } catch {
+        // Fallback below
+      }
+    }
+    if (typeof window !== 'undefined') {
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
   }
 
   public async checkEntitlementStatus(): Promise<CachedEntitlementState> {
@@ -94,8 +115,10 @@ class BillingService {
           productType: PURCHASE_TYPE.SUBS,
         });
         const validIds = new Set([
+          IOS_MONTHLY_ID,
           IOS_ANNUAL_ID,
           IOS_WEEKLY_ID,
+          ANDROID_MONTHLY_ID,
           ANDROID_ANNUAL_ID,
           ANDROID_WEEKLY_ID,
         ]);
@@ -123,40 +146,25 @@ class BillingService {
     return await this.readCachedEntitlement();
   }
 
-  public async loadPlanOptions(locale: AppLocale): Promise<NormalizedPlanOption[]> {
+  public async loadSinglePlanOption(locale: AppLocale): Promise<NormalizedPlanOption> {
     await this.initialize();
     const platform = Capacitor.getPlatform();
 
     if (this.mode === 'REVENUECAT') {
       try {
         const offerings: PurchasesOfferings = await Purchases.getOfferings();
-        const current = offerings.current;
-        if (current && (current.annual || current.weekly)) {
-          const mapped: NormalizedPlanOption[] = [];
-          if (current.annual) {
-            const weeklyEq = (current.annual.product.price / 52).toFixed(2);
-            mapped.push({
-              identifier: '$rc_annual',
-              productIdentifier: current.annual.product.identifier,
-              title: current.annual.product.title,
-              priceString: current.annual.product.priceString,
-              pricePerWeekEquivalent: `${weeklyEq} ${current.annual.product.currencyCode}`,
-              hasThreeDayFreeTrial: Boolean(current.annual.product.introPrice),
-              rcPackage: current.annual,
-            });
-          }
-          if (current.weekly) {
-            mapped.push({
-              identifier: '$rc_weekly',
-              productIdentifier: current.weekly.product.identifier,
-              title: current.weekly.product.title,
-              priceString: current.weekly.product.priceString,
-              pricePerWeekEquivalent: current.weekly.product.priceString,
-              hasThreeDayFreeTrial: false,
-              rcPackage: current.weekly,
-            });
-          }
-          return mapped;
+        const pkg = offerings.current?.monthly ?? offerings.current?.availablePackages[0];
+        if (pkg) {
+          const daily = (pkg.product.price / 30).toFixed(2);
+          return {
+            identifier: '$rc_monthly',
+            productIdentifier: pkg.product.identifier,
+            title: pkg.product.title,
+            priceString: pkg.product.priceString,
+            dailyEquivalentString: `${daily} ${pkg.product.currencyCode}`,
+            hasThreeDayFreeTrial: true,
+            rcPackage: pkg,
+          };
         }
       } catch {
         // Proceed to Native StoreKit 2 query
@@ -164,108 +172,55 @@ class BillingService {
     }
 
     if (this.mode === 'NATIVE_STOREKIT') {
-      const targetIds =
-        platform === 'android'
-          ? [ANDROID_ANNUAL_ID, ANDROID_WEEKLY_ID]
-          : [IOS_ANNUAL_ID, IOS_WEEKLY_ID];
+      const targetId = platform === 'android' ? ANDROID_MONTHLY_ID : IOS_MONTHLY_ID;
       try {
         const { products } = await NativePurchases.getProducts({
-          productIdentifiers: targetIds,
+          productIdentifiers: [targetId],
           productType: PURCHASE_TYPE.SUBS,
         });
-        if (products.length > 0) {
-          const sorted = [...products].sort((a, b) => {
-            const aAnnual =
-              a.identifier === IOS_ANNUAL_ID || a.identifier === ANDROID_ANNUAL_ID ? 0 : 1;
-            const bAnnual =
-              b.identifier === IOS_ANNUAL_ID || b.identifier === ANDROID_ANNUAL_ID ? 0 : 1;
-            return aAnnual - bAnnual;
-          });
-
-          return sorted.map((p) => {
-            const isAnnual =
-              p.identifier === IOS_ANNUAL_ID || p.identifier === ANDROID_ANNUAL_ID;
-            const weeklyEq = isAnnual
-              ? `${(p.price / 52).toFixed(2)} ${p.currencyCode}`
-              : p.priceString;
-            return {
-              identifier: isAnnual ? '$rc_annual' : '$rc_weekly',
-              productIdentifier: p.identifier,
-              planIdentifier:
-                platform === 'android'
-                  ? isAnnual
-                    ? 'annual-autorenew'
-                    : 'weekly-autorenew'
-                  : undefined,
-              title:
-                p.title ||
-                (isAnnual
-                  ? locale === 'tr'
-                    ? 'Yıllık Tam Protokol'
-                    : 'Annual Full Protocol'
-                  : locale === 'tr'
-                    ? 'Haftalık Esnek Erişim'
-                    : 'Weekly Flexible Access'),
-              priceString: p.priceString,
-              pricePerWeekEquivalent: weeklyEq,
-              hasThreeDayFreeTrial: isAnnual,
-              rcPackage: null,
-            };
-          });
+        const p = products[0];
+        if (p) {
+          const daily = `${(p.price / 30).toFixed(2)} ${p.currencyCode}`;
+          return {
+            identifier: '$rc_monthly',
+            productIdentifier: p.identifier,
+            planIdentifier: platform === 'android' ? 'monthly-autorenew' : undefined,
+            title:
+              p.title ||
+              (locale === 'tr' ? 'Atentia Pro Tam Erişim' : 'Atentia Pro Full Access'),
+            priceString: p.priceString,
+            dailyEquivalentString: daily,
+            hasThreeDayFreeTrial: true,
+            rcPackage: null,
+          };
         }
       } catch {
-        // Fallback display labels when store products are still propagating
+        // Fallback display below
       }
     }
 
-    const annualProdId = platform === 'android' ? ANDROID_ANNUAL_ID : IOS_ANNUAL_ID;
-    const weeklyProdId = platform === 'android' ? ANDROID_WEEKLY_ID : IOS_WEEKLY_ID;
-
+    const prodId = platform === 'android' ? ANDROID_MONTHLY_ID : IOS_MONTHLY_ID;
     return locale === 'tr'
-      ? [
-          {
-            identifier: '$rc_annual',
-            productIdentifier: annualProdId,
-            planIdentifier: platform === 'android' ? 'annual-autorenew' : undefined,
-            title: 'Yıllık Tam Protokol',
-            priceString: '₺999,99 / yıl',
-            pricePerWeekEquivalent: '₺19,23 / hafta',
-            hasThreeDayFreeTrial: true,
-            rcPackage: null,
-          },
-          {
-            identifier: '$rc_weekly',
-            productIdentifier: weeklyProdId,
-            planIdentifier: platform === 'android' ? 'weekly-autorenew' : undefined,
-            title: 'Haftalık Esnek Erişim',
-            priceString: '₺99,99 / hafta',
-            pricePerWeekEquivalent: '₺99,99 / hafta',
-            hasThreeDayFreeTrial: false,
-            rcPackage: null,
-          },
-        ]
-      : [
-          {
-            identifier: '$rc_annual',
-            productIdentifier: annualProdId,
-            planIdentifier: platform === 'android' ? 'annual-autorenew' : undefined,
-            title: 'Annual Full Protocol',
-            priceString: '$29.99 / year',
-            pricePerWeekEquivalent: '$0.58 / week',
-            hasThreeDayFreeTrial: true,
-            rcPackage: null,
-          },
-          {
-            identifier: '$rc_weekly',
-            productIdentifier: weeklyProdId,
-            planIdentifier: platform === 'android' ? 'weekly-autorenew' : undefined,
-            title: 'Weekly Flexible Access',
-            priceString: '$4.99 / week',
-            pricePerWeekEquivalent: '$4.99 / week',
-            hasThreeDayFreeTrial: false,
-            rcPackage: null,
-          },
-        ];
+      ? {
+          identifier: '$rc_monthly',
+          productIdentifier: prodId,
+          planIdentifier: platform === 'android' ? 'monthly-autorenew' : undefined,
+          title: 'Atentia Pro Tam Erişim',
+          priceString: '₺99,99 / ay',
+          dailyEquivalentString: 'Günde sadece ₺3,33',
+          hasThreeDayFreeTrial: true,
+          rcPackage: null,
+        }
+      : {
+          identifier: '$rc_monthly',
+          productIdentifier: prodId,
+          planIdentifier: platform === 'android' ? 'monthly-autorenew' : undefined,
+          title: 'Atentia Pro Full Access',
+          priceString: '$3.99 / month',
+          dailyEquivalentString: 'Just $0.13 / day',
+          hasThreeDayFreeTrial: true,
+          rcPackage: null,
+        };
   }
 
   public async purchasePlan(option: NormalizedPlanOption): Promise<{
@@ -330,11 +285,10 @@ class BillingService {
       }
     }
 
-    // Strict Production Lock: Demo bypass is strictly disabled on native platforms and in PROD builds.
     if (!import.meta.env.PROD && Capacitor.getPlatform() === 'web') {
       const devState: CachedEntitlementState = {
         isActive: true,
-        expirationDateIso: new Date(Date.now() + 86400000).toISOString(),
+        expirationDateIso: new Date(Date.now() + 86400000 * 30).toISOString(),
         lastVerifiedEpochMs: Date.now(),
         source: 'WEB_DEV_ONLY',
       };
@@ -477,7 +431,7 @@ class BillingService {
         isActive: true,
         expirationDateIso: parsed.expirationDateIso,
         lastVerifiedEpochMs: parsed.lastVerifiedEpochMs,
-        source: 'OFFLINE_GRACE_CACHE',
+        source: parsed.source,
       };
     }
 
