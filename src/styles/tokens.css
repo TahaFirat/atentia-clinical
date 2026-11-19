@@ -1,0 +1,64 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root,
+[data-theme='light'] {
+  --bg-primary: #F7F7F5;
+  --bg-surface: #F7F7F5;
+  --bg-elevated: #EFECE6;
+  --text-primary: #111111;
+  --text-secondary: #6E6E6A;
+  --border-hairline: #E4E4E0;
+  --action-fill: #111111;
+  --action-text: #F7F7F5;
+  --signal-deviation: #C93B2B;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', 'SF Mono', 'Roboto Mono', ui-monospace, monospace;
+}
+
+[data-theme='dark'] {
+  --bg-primary: #0A0A0A;
+  --bg-surface: #0A0A0A;
+  --bg-elevated: #121212;
+  --text-primary: #F2F2EE;
+  --text-secondary: #8E8E8A;
+  --border-hairline: #222222;
+  --action-fill: #F2F2EE;
+  --action-text: #0A0A0A;
+  --signal-deviation: #E04F3E;
+}
+
+html,
+body {
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  margin: 0;
+  padding: 0;
+  min-height: 100dvh;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+
+.clinical-metric {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums lining-nums;
+  letter-spacing: -0.02em;
+}
+
+.safe-screen {
+  min-height: 100dvh;
+  padding-top: max(16px, env(safe-area-inset-top));
+  padding-bottom: max(20px, env(safe-area-inset-bottom));
+  padding-left: max(24px, env(safe-area-inset-left));
+  padding-right: max(24px, env(safe-area-inset-right));
+}
+
+.clinical-transition {
+  transition-property: opacity, border-color, background-color, color;
+  transition-duration: 150ms;
+  transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}

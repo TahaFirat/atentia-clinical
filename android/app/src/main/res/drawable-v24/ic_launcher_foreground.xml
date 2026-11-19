@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Safe 66x66dp centered zone (21dp..87dp): Swiss Clinical Seal & Crosshair -->
+    <path
+        android:fillColor="#111111"
+        android:pathData="M30,30h48v48H30V30z M32.5,32.5v43h43v-43H32.5z" />
+    <path
+        android:fillColor="#111111"
+        android:pathData="M42,42h24v24H42V42z" />
+    <path
+        android:fillColor="#111111"
+        android:pathData="M53.2,23h1.6v7h-1.6z M53.2,78h1.6v7h-1.6z M23,53.2h7v1.6h-7z M78,53.2h7v1.6h-7z" />
+</vector>

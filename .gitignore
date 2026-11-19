@@ -1,0 +1,15 @@
+node_modules
+dist
+dist-ssr
+*.local
+.env
+.DS_Store
+ios/App/Pods
+android/.gradle
+android/app/build
+android/build
+android/local.properties
+*.p8
+*.p12
+*.mobileprovision
+apple_certs/

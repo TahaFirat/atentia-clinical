@@ -1,0 +1,262 @@
+name: ATENTIA iOS Cloud Mac Build & App Store Connect Upload
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build-and-upload-ios:
+    name: Archive Signed IPA & Upload to App Store Connect
+    runs-on: macos-15
+    timeout-minutes: 45
+    env:
+      APP_STORE_CONNECT_API_KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
+      APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+      APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+      BUILD_CERTIFICATE_BASE64: ${{ secrets.BUILD_CERTIFICATE_BASE64 }}
+      P12_PASSWORD: ${{ secrets.P12_PASSWORD }}
+
+    steps:
+      - name: 1. Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: 2. Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: 3. Install Dependencies, Build Web & Sync Capacitor iOS
+        run: |
+          npm ci
+          npm run build
+          npx cap sync ios
+
+      - name: 4. Resolve Native Dependencies (Capacitor SPM / CocoaPods) & Bump Build Number
+        run: |
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString 1.0.0" ios/App/App/Info.plist || true
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${{ github.run_number }}" ios/App/App/Info.plist || true
+
+          if [ -f "ios/App/Podfile" ]; then
+            if ! grep -q "CODE_SIGNING_ALLOWED" ios/App/Podfile; then
+              cat >> ios/App/Podfile << 'RUBYEOF'
+          post_install do |installer|
+            assertDeploymentTarget(installer)
+            installer.pods_project.targets.each do |target|
+              target.build_configurations.each do |config|
+                config.build_settings['CODE_SIGNING_ALLOWED'] = 'NO'
+              end
+            end
+          end
+          RUBYEOF
+            fi
+            cd ios/App && pod install && cd ../..
+            echo "XCODE_TARGET_FLAG=-workspace App.xcworkspace" >> $GITHUB_ENV
+          else
+            xcodebuild -project ios/App/App.xcodeproj -scheme App -resolvePackageDependencies
+            echo "XCODE_TARGET_FLAG=-project App.xcodeproj" >> $GITHUB_ENV
+          fi
+
+      - name: 5. Configure Temporary Keychain, Distribution Cert & App Store Provisioning Profile
+        run: |
+          set -euo pipefail
+          KEYCHAIN_PATH="$RUNNER_TEMP/build.keychain-db"
+          KEYCHAIN_PASSWORD=$(openssl rand -base64 16)
+
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+
+          echo "$BUILD_CERTIFICATE_BASE64" | tr -d '[:space:]' | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          security import "$RUNNER_TEMP/certificate.p12" -P "$P12_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security list-keychain -d user -s "$KEYCHAIN_PATH" $(security list-keychains -d user | sed -e 's/^[[:space:]]*//' -e 's/"//g')
+
+          pip3 install --quiet pyjwt cryptography requests
+          python3 - << 'PYEOF'
+          import os, re, time, base64, jwt, requests
+
+          key_id = os.environ['APP_STORE_CONNECT_KEY_ID'].strip()
+          issuer_id = os.environ['APP_STORE_CONNECT_ISSUER_ID'].strip()
+          raw_key = os.environ['APP_STORE_CONNECT_API_KEY'].strip()
+          b64 = re.sub(r'-----BEGIN [^-]+-----|-----END [^-]+-----|\s+', '', raw_key)
+          lines = [b64[i:i+64] for i in range(0, len(b64), 64)]
+          pem = '-----BEGIN PRIVATE KEY-----\n' + '\n'.join(lines) + '\n-----END PRIVATE KEY-----\n'
+
+          token = jwt.encode(
+              {'iss': issuer_id, 'iat': int(time.time()), 'exp': int(time.time()) + 1100, 'aud': 'appstoreconnect-v1'},
+              pem, algorithm='ES256', headers={'kid': key_id, 'typ': 'JWT'}
+          )
+          headers = {'Authorization': f'Bearer {token}', 'Content-Type': 'application/json'}
+          bundle_identifier = 'ch.atentia.clinical'
+          profile_name = 'ATENTIA_AppStore_Dist'
+
+          r = requests.get('https://api.appstoreconnect.apple.com/v1/bundleIds', headers=headers, params={'filter[identifier]': bundle_identifier})
+          r.raise_for_status()
+          bundle_res_id = None
+          for b in r.json().get('data', []):
+              if b['attributes']['identifier'] == bundle_identifier:
+                  bundle_res_id = b['id']
+                  break
+          if not bundle_res_id:
+              cr = requests.post('https://api.appstoreconnect.apple.com/v1/bundleIds', headers=headers, json={
+                  'data': {'type': 'bundleIds', 'attributes': {'identifier': bundle_identifier, 'name': 'ATENTIA Cognitive Integrity', 'platform': 'IOS'}}
+              })
+              cr.raise_for_status()
+              bundle_res_id = cr.json()['data']['id']
+
+          # Ensure IN_APP_PURCHASE capability
+          requests.post('https://api.appstoreconnect.apple.com/v1/bundleIdCapabilities', headers=headers, json={
+              'data': {
+                  'type': 'bundleIdCapabilities',
+                  'attributes': {'capabilityType': 'IN_APP_PURCHASE', 'settings': []},
+                  'relationships': {'bundleId': {'data': {'type': 'bundleIds', 'id': bundle_res_id}}}
+              }
+          })
+
+          certs_resp = requests.get('https://api.appstoreconnect.apple.com/v1/certificates', headers=headers)
+          certs_resp.raise_for_status()
+          dist_certs = [c['id'] for c in certs_resp.json().get('data', []) if 'DISTRIBUTION' in c['attributes'].get('certificateType', '')]
+          if not dist_certs:
+              raise RuntimeError('No Apple Distribution certificate found in App Store Connect')
+
+          pr = requests.get('https://api.appstoreconnect.apple.com/v1/profiles', headers=headers, params={'filter[name]': profile_name})
+          pr.raise_for_status()
+          prof_content = None
+          for p in pr.json().get('data', []):
+              if p['attributes'].get('name') == profile_name and p['attributes'].get('profileState') == 'ACTIVE':
+                  prof_content = p['attributes']['profileContent']
+                  break
+
+          if not prof_content:
+              # Remove invalid stale profile with same name if any
+              for p in pr.json().get('data', []):
+                  if p['attributes'].get('name') == profile_name:
+                      requests.delete(f"https://api.appstoreconnect.apple.com/v1/profiles/{p['id']}", headers=headers)
+              cpr = requests.post('https://api.appstoreconnect.apple.com/v1/profiles', headers=headers, json={
+                  'data': {
+                      'type': 'profiles',
+                      'attributes': {'name': profile_name, 'profileType': 'IOS_APP_STORE'},
+                      'relationships': {
+                          'bundleId': {'data': {'type': 'bundleIds', 'id': bundle_res_id}},
+                          'certificates': {'data': [{'type': 'certificates', 'id': dist_certs[0]}]}
+                      }
+                  }
+              })
+              cpr.raise_for_status()
+              prof_content = cpr.json()['data']['attributes']['profileContent']
+
+          runner_temp = os.environ['RUNNER_TEMP']
+          out_path = os.path.join(runner_temp, 'ATENTIA_AppStore_Dist.mobileprovision')
+          with open(out_path, 'wb') as f:
+              f.write(base64.b64decode(prof_content))
+          print('Provisioning profile downloaded successfully.')
+          PYEOF
+
+          PROFILE_FILE="$RUNNER_TEMP/ATENTIA_AppStore_Dist.mobileprovision"
+          security cms -D -i "$PROFILE_FILE" > "$RUNNER_TEMP/profile.plist"
+          PROFILE_UUID=$(/usr/libexec/PlistBuddy -c "Print UUID" "$RUNNER_TEMP/profile.plist")
+          PROFILE_NAME=$(/usr/libexec/PlistBuddy -c "Print Name" "$RUNNER_TEMP/profile.plist")
+          TEAM_ID=$(/usr/libexec/PlistBuddy -c "Print TeamIdentifier:0" "$RUNNER_TEMP/profile.plist")
+
+          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
+          cp "$PROFILE_FILE" "$HOME/Library/MobileDevice/Provisioning Profiles/${PROFILE_UUID}.mobileprovision"
+
+          echo "PROFILE_NAME=$PROFILE_NAME" >> $GITHUB_ENV
+          echo "PROFILE_UUID=$PROFILE_UUID" >> $GITHUB_ENV
+          echo "TEAM_ID=$TEAM_ID" >> $GITHUB_ENV
+
+      - name: 6. Archive Release Build & Export Signed IPA
+        run: |
+          set -euo pipefail
+          cd ios/App
+
+          xcodebuild $XCODE_TARGET_FLAG \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            MARKETING_VERSION="1.0.0" \
+            CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
+            PRODUCT_BUNDLE_IDENTIFIER="ch.atentia.clinical" \
+            DEVELOPMENT_TEAM="$TEAM_ID" \
+            CODE_SIGN_STYLE="Manual" \
+            CODE_SIGN_IDENTITY="Apple Distribution" \
+            PROVISIONING_PROFILE_SPECIFIER="$PROFILE_NAME" \
+            -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            clean archive
+
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+              <key>method</key>
+              <string>app-store-connect</string>
+              <key>teamID</key>
+              <string>${TEAM_ID}</string>
+              <key>signingStyle</key>
+              <string>manual</string>
+              <key>signingCertificate</key>
+              <string>Apple Distribution</string>
+              <key>uploadSymbols</key>
+              <true/>
+              <key>destination</key>
+              <string>export</string>
+              <key>provisioningProfiles</key>
+              <dict>
+                  <key>ch.atentia.clinical</key>
+                  <string>${PROFILE_NAME}</string>
+              </dict>
+          </dict>
+          </plist>
+          EOF
+
+          if ! xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -exportPath "$RUNNER_TEMP/export"; then
+            sed -i '' 's/app-store-connect/app-store/g' "$RUNNER_TEMP/ExportOptions.plist"
+            xcodebuild -exportArchive \
+              -archivePath "$RUNNER_TEMP/App.xcarchive" \
+              -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+              -exportPath "$RUNNER_TEMP/export"
+          fi
+
+          ls -lh "$RUNNER_TEMP/export/"*.ipa
+
+      - name: 7. Upload Signed IPA to App Store Connect via xcrun altool
+        run: |
+          set -euo pipefail
+          KEY_ID=$(echo "$APP_STORE_CONNECT_KEY_ID" | tr -d '[:space:]')
+          ISSUER_ID=$(echo "$APP_STORE_CONNECT_ISSUER_ID" | tr -d '[:space:]')
+
+          python3 - << 'PYEOF'
+          import os, re
+          key_id = os.environ['APP_STORE_CONNECT_KEY_ID'].strip()
+          raw = os.environ['APP_STORE_CONNECT_API_KEY'].strip()
+          b64 = re.sub(r'-----BEGIN [^-]+-----|-----END [^-]+-----|\s+', '', raw)
+          lines = [b64[i:i+64] for i in range(0, len(b64), 64)]
+          pem = '-----BEGIN PRIVATE KEY-----\n' + '\n'.join(lines) + '\n-----END PRIVATE KEY-----\n'
+          for d in [os.path.expanduser('~/.appstoreconnect/private_keys'), os.path.expanduser('~/.private_keys')]:
+              os.makedirs(d, exist_ok=True)
+              p = os.path.join(d, f'AuthKey_{key_id}.p8')
+              with open(p, 'w') as f:
+                  f.write(pem)
+              os.chmod(p, 0o600)
+          PYEOF
+
+          IPA_FILE=$(ls "$RUNNER_TEMP/export/"*.ipa | head -n 1)
+          echo "Uploading IPA: $IPA_FILE"
+          xcrun altool --upload-app \
+            --type ios \
+            --file "$IPA_FILE" \
+            --apiKey "$KEY_ID" \
+            --apiIssuer "$ISSUER_ID" \
+            --verbose 2>&1 | tee "$RUNNER_TEMP/altool.log"
+
+          if grep -q "UPLOAD FAILED" "$RUNNER_TEMP/altool.log"; then
+            echo "altool reported UPLOAD FAILED"
+            exit 1
+          fi
