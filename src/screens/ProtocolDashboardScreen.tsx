@@ -1,4 +1,22 @@
 import React, { useMemo, useState } from 'react';
+import {
+  ArrowRight,
+  Bell,
+  BookOpen,
+  CalendarCheck,
+  Check,
+  Eye,
+  Gamepad2,
+  Grid3X3,
+  Play,
+  Settings,
+  ShieldAlert,
+  Smartphone,
+  Sparkles,
+  Trash2,
+  TrendingUp,
+  Wind,
+} from 'lucide-react';
 import { LEGAL_URLS, openExternalLegalUrl } from '../constants/legalUrls';
 import { PROTOCOL_21_DAY_CATALOG } from '../i18n/protocolCatalog';
 import { useI18n } from '../i18n/I18nProvider';
@@ -51,6 +69,19 @@ interface ProtocolDashboardScreenProps {
   onWipeAllData: () => Promise<void>;
 }
 
+const getExerciseIcon = (type: ExerciseType) => {
+  switch (type) {
+    case 'QUIET_EYE':
+      return Eye;
+    case 'ANTI_SACCADE':
+      return ShieldAlert;
+    case 'SPATIAL_2BACK':
+      return Grid3X3;
+    case 'RESONANCE_BREATHING':
+      return Wind;
+  }
+};
+
 export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = ({
   profile,
   protocolDays,
@@ -68,7 +99,6 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
   const { locale, theme, setLocale, setTheme, t } = useI18n();
   const [activeTab, setActiveTab] = useState<DashboardTab>(initialTab ?? 'PROTOCOL');
 
-  // Default selected day is first incomplete day (or Day 21 if all completed)
   const initialDay = useMemo(() => {
     if (initialSelectedDay) return initialSelectedDay;
     const firstIncomplete = protocolDays.find((d) => !d.isCompleted);
@@ -100,7 +130,6 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
   const latestSession = sessions[sessions.length - 1] ?? null;
   const latestRci = latestSession?.report.rci ?? null;
 
-  // Fullscreen Interactive Exercise Player
   if (activeExercise !== null) {
     const handleFinish = async (rec: ExerciseSessionRecord) => {
       await onCompleteExerciseSession(rec);
@@ -161,41 +190,40 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
       {/* Main Scrollable Content */}
       <div className="flex-1 overflow-y-auto pb-4">
         {activeTab === 'PROTOCOL' && selectedDayRecord && (
-          <div>
-            {/* Top Progress Header */}
-            <header className="border-b border-hairline pb-3">
+          <div className="space-y-4">
+            {/* Hero Progress Banner */}
+            <header className="rounded-3xl bg-gradient-to-br from-[#0F172A] via-[#1E293B] to-[#1E1B4B] p-5 text-white shadow-md">
               <div className="flex items-center justify-between">
-                <span className="clinical-metric text-xs font-semibold uppercase tracking-wider text-ink">
-                  {t.protocol.dayHeaderPrefix}{' '}
-                  {String(selectedDayRecord.dayNumber).padStart(2, '0')} / 21 ·{' '}
+                <span className="rounded-full bg-white/12 px-3 py-1 text-xs font-bold text-sky-300">
+                  {t.protocol.dayHeaderPrefix} {selectedDayRecord.dayNumber} / 21 ·{' '}
                   {catalogEntry.phaseLabel[locale]}
                 </span>
-                <span className="clinical-metric text-xs text-muted">
-                  {completedPercent}% {t.protocol.completedPercentSuffix}
+                <span className="clinical-metric text-sm font-extrabold text-emerald-300">
+                  %{completedPercent} {t.protocol.completedPercentSuffix}
                 </span>
               </div>
 
-              <div className="mt-1 text-[11px] font-medium text-muted">
+              <div className="mt-2.5 text-[14px] font-semibold text-slate-200">
                 {t.protocol.focusAxisPrefix}{' '}
-                <strong className="font-semibold text-ink">
+                <strong className="font-extrabold text-white">
                   {t.report.axisNames[primaryAxis]}
                 </strong>
               </div>
 
-              <div className="mt-2.5 h-1.5 w-full bg-elevated">
+              <div className="mt-3 h-2.5 w-full overflow-hidden rounded-full bg-white/15">
                 <div
-                  className="clinical-transition h-full bg-ink"
-                  style={{ width: `${Math.max(4, completedPercent)}%` }}
+                  className="clinical-transition h-full rounded-full bg-gradient-to-r from-emerald-400 to-sky-400"
+                  style={{ width: `${Math.max(5, completedPercent)}%` }}
                 />
               </div>
             </header>
 
-            {/* 21-Day Selector Strip */}
-            <section className="mt-4">
-              <div className="text-[10px] font-semibold uppercase tracking-wider text-muted">
+            {/* 21-Day Calendar Selector Card */}
+            <section className="app-card p-4">
+              <div className="text-[13px] font-bold text-muted">
                 {t.protocol.daySelectorLabel}
               </div>
-              <div className="mt-1.5 grid grid-cols-7 gap-1">
+              <div className="mt-2.5 grid grid-cols-7 gap-1.5">
                 {protocolDays.map((d) => {
                   const isSelected = d.dayNumber === selectedDayNum;
                   return (
@@ -206,172 +234,183 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
                         void triggerSelectionHaptic();
                         setSelectedDayNum(d.dayNumber);
                       }}
-                      className={`clinical-metric border py-1.5 text-xs ${
+                      className={`clinical-metric rounded-xl border py-2 text-[13px] font-bold transition-all ${
                         isSelected
-                          ? 'border-ink bg-actionFill font-semibold text-actionText'
+                          ? 'border-accent bg-accent text-white shadow-sm'
                           : d.isCompleted
-                            ? 'border-ink bg-elevated font-semibold text-ink'
-                            : 'border-hairline bg-surface text-muted'
+                            ? 'border-optimal bg-optimalSoft text-optimal'
+                            : 'border-hairline bg-surface text-ink hover:border-accent'
                       }`}
                     >
-                      {String(d.dayNumber).padStart(2, '0')}
+                      {d.dayNumber}
                     </button>
                   );
                 })}
               </div>
             </section>
 
-            {/* Today's Neuro-Oculomotor Training Card */}
-            <section className="mt-5">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-muted">
-                {t.protocol.todayTrainingSection}
+            {/* Step 1: Today's Interactive Brain Exercise */}
+            <section className="app-card p-4">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[13px] font-extrabold text-accent">
+                  {t.protocol.todayTrainingSection}
+                </span>
+                {selectedDayRecord.exerciseCompleted && (
+                  <span className="rounded-full bg-optimalSoft px-2.5 py-0.5 text-xs font-extrabold text-optimal">
+                    {t.protocol.completedBadge}
+                  </span>
+                )}
               </div>
 
-              <div className="mt-1.5 border border-hairline bg-elevated p-4">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <div className="text-xs font-semibold text-ink">
-                      {t.protocol.exercises[selectedDayRecord.assignedExerciseType].title}
+              {(() => {
+                const IconComp = getExerciseIcon(selectedDayRecord.assignedExerciseType);
+                return (
+                  <div className="mt-3 flex items-start gap-3.5">
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-accentSoft text-accent">
+                      <IconComp className="h-6 w-6" />
                     </div>
-                    <div className="mt-0.5 text-[11px] text-muted">
-                      {
-                        t.protocol.exercises[selectedDayRecord.assignedExerciseType]
-                          .subtitle
-                      }
+                    <div className="flex-1">
+                      <div className="text-[16px] font-extrabold text-ink">
+                        {t.protocol.exercises[selectedDayRecord.assignedExerciseType].title}
+                      </div>
+                      <p className="mt-0.5 text-[13.5px] font-medium leading-snug text-muted">
+                        {
+                          t.protocol.exercises[selectedDayRecord.assignedExerciseType]
+                            .subtitle
+                        }
+                      </p>
+                      <div className="mt-2 flex flex-wrap items-center gap-2">
+                        <span className="clinical-metric rounded-lg bg-surface px-2.5 py-1 text-xs font-bold text-ink">
+                          {selectedDayRecord.targetDoseValue}{' '}
+                          {getDoseUnitLabel(selectedDayRecord.targetDoseUnit)}
+                        </span>
+                        {selectedDayRecord.isBoostedByWeakAxis && (
+                          <span className="inline-flex items-center gap-1 rounded-lg bg-cautionSoft px-2.5 py-1 text-xs font-bold text-caution">
+                            <Sparkles className="h-3 w-3" />
+                            {t.protocol.boostedDoseBadge}
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </div>
-                  {selectedDayRecord.exerciseCompleted && (
-                    <span className="clinical-metric shrink-0 border border-ink px-2 py-0.5 text-[10px] font-semibold">
-                      {t.protocol.completedBadge}
-                    </span>
-                  )}
-                </div>
+                );
+              })()}
 
-                <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
-                  <span className="clinical-metric font-semibold text-ink">
-                    {selectedDayRecord.targetDoseValue}{' '}
-                    {getDoseUnitLabel(selectedDayRecord.targetDoseUnit)}
-                  </span>
-                  {selectedDayRecord.isBoostedByWeakAxis && (
-                    <span className="border border-ink px-1.5 py-0.5 text-[10px] font-semibold uppercase text-ink">
-                      {t.protocol.boostedDoseBadge}
-                    </span>
-                  )}
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() =>
-                    setActiveExercise({
-                      type: selectedDayRecord.assignedExerciseType,
-                      dayNumber: selectedDayRecord.dayNumber,
-                      doseValue: selectedDayRecord.targetDoseValue,
-                    })
-                  }
-                  className="mt-3.5 w-full bg-actionFill py-3 text-xs font-semibold uppercase tracking-wider text-actionText"
-                >
-                  {t.protocol.startExerciseBtn} →
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  setActiveExercise({
+                    type: selectedDayRecord.assignedExerciseType,
+                    dayNumber: selectedDayRecord.dayNumber,
+                    doseValue: selectedDayRecord.targetDoseValue,
+                  })
+                }
+                className="primary-cta mt-4 flex w-full items-center justify-center gap-2 py-3.5 text-[15px] font-extrabold"
+              >
+                <Play className="h-4 w-4 fill-current" />
+                <span>{t.protocol.startExerciseBtn}</span>
+              </button>
             </section>
 
-            {/* Today's Environmental Friction Task Card */}
-            <section className="mt-5">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-muted">
+            {/* Step 2: Today's Daily Phone Habit Task */}
+            <section className="app-card p-4">
+              <div className="text-[13px] font-extrabold text-optimal">
                 {t.protocol.todayFrictionSection}
               </div>
 
-              <div className="mt-1.5 border border-hairline bg-surface p-4">
+              <button
+                type="button"
+                onClick={() => {
+                  void triggerLightClinicalHaptic();
+                  void onToggleBehavioralTask(selectedDayRecord.dayNumber);
+                }}
+                className="mt-3 flex w-full items-start gap-3.5 rounded-2xl bg-surface p-3.5 text-left"
+              >
+                <span
+                  className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border-2 transition-colors ${
+                    selectedDayRecord.behavioralTaskCompleted
+                      ? 'border-optimal bg-optimal text-white'
+                      : 'border-hairline bg-card'
+                  }`}
+                >
+                  {selectedDayRecord.behavioralTaskCompleted && (
+                    <Check className="h-4 w-4" />
+                  )}
+                </span>
+                <div>
+                  <div className="text-[14.5px] font-semibold leading-relaxed text-ink">
+                    {catalogEntry.taskText[locale]}
+                  </div>
+                  <div className="mt-1 text-xs font-semibold text-muted">
+                    {selectedDayRecord.citationShort}
+                  </div>
+                </div>
+              </button>
+
+              {catalogEntry.usesOsFrictionGuide && (
                 <button
                   type="button"
-                  onClick={() => {
-                    void triggerLightClinicalHaptic();
-                    void onToggleBehavioralTask(selectedDayRecord.dayNumber);
-                  }}
-                  className="flex w-full items-start gap-3 text-left"
+                  onClick={() => setOsGuideOpen(true)}
+                  className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl border border-hairline bg-elevated py-3 text-[13.5px] font-bold text-ink"
                 >
-                  <span className="clinical-metric mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center border border-ink text-xs font-semibold">
-                    {selectedDayRecord.behavioralTaskCompleted ? '■' : ''}
-                  </span>
-                  <div>
-                    <div className="text-xs leading-relaxed text-ink">
-                      {catalogEntry.taskText[locale]}
-                    </div>
-                    <div className="mt-1 text-[11px] text-muted">
-                      {selectedDayRecord.citationShort}
-                    </div>
-                  </div>
+                  <Smartphone className="h-4 w-4 text-accent" />
+                  <span>{t.protocol.openOsGuideBtn}</span>
                 </button>
-
-                {catalogEntry.usesOsFrictionGuide && (
-                  <button
-                    type="button"
-                    onClick={() => setOsGuideOpen(true)}
-                    className="mt-3 w-full border border-hairline bg-elevated py-2.5 text-xs font-semibold text-ink hover:border-ink"
-                  >
-                    [ {t.protocol.openOsGuideBtn} ]
-                  </button>
-                )}
-              </div>
+              )}
             </section>
 
-            {/* Weekly RCI Status Card */}
-            <section className="mt-5">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-muted">
-                {t.protocol.weeklyRciSection}
+            {/* Weekly Check-In Card */}
+            <section className="app-card p-4">
+              <div className="flex items-center justify-between text-[14px]">
+                <span className="font-bold text-muted">{t.protocol.nextRciLabel}</span>
+                <span className="clinical-metric font-extrabold text-accent">
+                  {daysUntilRci === 0
+                    ? t.protocol.nextRciReadyNow
+                    : `${daysUntilRci} ${t.protocol.nextRciInDays}`}
+                </span>
               </div>
 
-              <div className="mt-1.5 border border-hairline bg-elevated p-4 text-xs">
-                <div className="flex justify-between">
-                  <span className="text-muted">{t.protocol.nextRciLabel}</span>
-                  <span className="clinical-metric font-semibold text-ink">
-                    {daysUntilRci === 0
-                      ? t.protocol.nextRciReadyNow
-                      : `${daysUntilRci} ${t.protocol.nextRciInDays}`}
-                  </span>
-                </div>
-
-                <div className="mt-2 flex justify-between border-t border-hairline pt-2">
-                  <span className="text-muted">
-                    {t.protocol.baselineCiiLabel}{' '}
-                    <strong className="clinical-metric text-ink">
-                      {baselineSession?.compositeCii ?? '--'}
-                    </strong>
-                  </span>
-                  <span className="text-muted">
-                    {t.protocol.latestRciLabel}{' '}
-                    <strong className="clinical-metric text-ink">
-                      {latestRci
-                        ? `${latestRci.rciScore >= 0 ? '+' : ''}${latestRci.rciScore.toFixed(2)}`
-                        : t.protocol.rciNotYetMeasured}
-                    </strong>
-                  </span>
-                </div>
-
-                {selectedDayRecord.requiresWeeklyRetest && (
-                  <button
-                    type="button"
-                    onClick={onStartWeeklyRetest}
-                    className="mt-3 w-full border border-ink bg-surface py-2.5 text-xs font-semibold uppercase tracking-wider text-ink hover:bg-actionFill hover:text-actionText"
-                  >
-                    {t.protocol.launchWeeklyRetestBtn} →
-                  </button>
-                )}
+              <div className="mt-2.5 flex justify-between border-t border-hairline pt-2.5 text-[13.5px]">
+                <span className="font-semibold text-muted">
+                  {t.protocol.baselineCiiLabel}{' '}
+                  <strong className="clinical-metric font-extrabold text-ink">
+                    {baselineSession?.compositeCii ?? '--'}
+                  </strong>
+                </span>
+                <span className="font-semibold text-muted">
+                  {t.protocol.latestRciLabel}{' '}
+                  <strong className="clinical-metric font-extrabold text-optimal">
+                    {latestRci
+                      ? `${latestRci.rciScore >= 0 ? '+' : ''}${latestRci.rciScore.toFixed(2)}`
+                      : t.protocol.rciNotYetMeasured}
+                  </strong>
+                </span>
               </div>
+
+              {selectedDayRecord.requiresWeeklyRetest && (
+                <button
+                  type="button"
+                  onClick={onStartWeeklyRetest}
+                  className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-accent bg-accentSoft py-3 text-[14px] font-extrabold text-accent"
+                >
+                  <span>{t.protocol.launchWeeklyRetestBtn}</span>
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+              )}
             </section>
           </div>
         )}
 
         {/* TAB 2: ALL 4 INTERACTIVE EXERCISES */}
         {activeTab === 'EXERCISES' && (
-          <div>
-            <header className="border-b border-hairline pb-3">
-              <h1 className="clinical-metric text-xs font-semibold uppercase tracking-wider">
-                {t.protocol.todayTrainingSection}
+          <div className="space-y-3.5">
+            <header>
+              <h1 className="text-[22px] font-extrabold tracking-tight text-ink">
+                {t.protocol.tabs.exercises}
               </h1>
             </header>
 
-            <div className="mt-4 space-y-3">
+            <div className="space-y-3">
               {(
                 [
                   { type: 'QUIET_EYE' as const, defaultDose: 90, unit: t.common.secUnit },
@@ -391,56 +430,65 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
                     unit: t.common.cyclesUnit,
                   },
                 ] as const
-              ).map((item) => (
-                <div
-                  key={item.type}
-                  className="border border-hairline bg-elevated p-4"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-ink">
-                      {t.protocol.exercises[item.type].title}
-                    </span>
-                    <span className="clinical-metric text-xs text-muted">
-                      {item.defaultDose} {item.unit}
-                    </span>
+              ).map((item) => {
+                const IconComp = getExerciseIcon(item.type);
+                return (
+                  <div key={item.type} className="app-card p-4">
+                    <div className="flex items-start gap-3.5">
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-accentSoft text-accent">
+                        <IconComp className="h-5 w-5" />
+                      </div>
+                      <div className="flex-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[15.5px] font-extrabold text-ink">
+                            {t.protocol.exercises[item.type].title}
+                          </span>
+                          <span className="clinical-metric shrink-0 rounded-lg bg-surface px-2.5 py-1 text-xs font-bold text-muted">
+                            {item.defaultDose} {item.unit}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-[13.5px] font-medium leading-snug text-muted">
+                          {t.protocol.exercises[item.type].subtitle}
+                        </p>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setActiveExercise({
+                          type: item.type,
+                          dayNumber: selectedDayNum,
+                          doseValue: item.defaultDose,
+                        })
+                      }
+                      className="mt-3.5 flex w-full items-center justify-center gap-2 rounded-2xl bg-accentSoft py-3 text-[14px] font-extrabold text-accent hover:bg-accent hover:text-white"
+                    >
+                      <Play className="h-4 w-4 fill-current" />
+                      <span>{t.protocol.startExerciseBtn}</span>
+                    </button>
                   </div>
-                  <p className="mt-1 text-[11px] text-muted">
-                    {t.protocol.exercises[item.type].subtitle}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setActiveExercise({
-                        type: item.type,
-                        dayNumber: selectedDayNum,
-                        doseValue: item.defaultDose,
-                      })
-                    }
-                    className="mt-3 w-full border border-ink bg-surface py-2.5 text-xs font-semibold uppercase tracking-wider text-ink hover:bg-actionFill hover:text-actionText"
-                  >
-                    {t.protocol.startExerciseBtn} →
-                  </button>
-                </div>
-              ))}
+                );
+              })}
             </div>
 
             {exerciseHistory.length > 0 && (
-              <div className="mt-5">
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-muted">
-                  SON KAYITLAR ({exerciseHistory.length})
+              <div className="app-card p-4">
+                <div className="text-[13px] font-bold text-muted">
+                  Son Antrenmanlar ({exerciseHistory.length})
                 </div>
-                <div className="mt-2 divide-y divide-hairline border border-hairline text-xs">
+                <div className="mt-2 divide-y divide-hairline text-[13.5px]">
                   {exerciseHistory.slice(0, 6).map((ex) => (
                     <div
                       key={ex.id}
-                      className="flex items-center justify-between px-3 py-2"
+                      className="flex items-center justify-between py-2.5"
                     >
-                      <span className="text-muted">
-                        {t.protocol.dayHeaderPrefix} {String(ex.dayNumber).padStart(2, '0')} ·{' '}
-                        {ex.exerciseType}
+                      <span className="font-semibold text-ink">
+                        {t.protocol.dayHeaderPrefix} {ex.dayNumber} ·{' '}
+                        {t.protocol.exercises[ex.exerciseType].title}
                       </span>
-                      <span className="clinical-metric font-semibold text-ink">
-                        {ex.primaryScorePercent}%
+                      <span className="clinical-metric font-extrabold text-optimal">
+                        %{ex.primaryScorePercent}
                       </span>
                     </div>
                   ))}
@@ -450,27 +498,26 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
           </div>
         )}
 
-        {/* TAB 3: PURE SVG JACOBSON-TRUAX RCI CHART */}
+        {/* TAB 3: PROGRESS GRAPH */}
         {activeTab === 'RCI_CHART' && (
-          <div>
-            <header className="border-b border-hairline pb-3">
-              <h1 className="clinical-metric text-xs font-semibold uppercase tracking-wider">
+          <div className="space-y-4">
+            <header>
+              <h1 className="text-[22px] font-extrabold tracking-tight text-ink">
                 {t.protocol.rciView.title}
               </h1>
-              <p className="mt-1 text-xs leading-relaxed text-muted">
+              <p className="mt-1 text-[14px] font-medium leading-relaxed text-muted">
                 {t.protocol.rciView.subtitle}
               </p>
             </header>
 
-            {/* Pure Zero-Dependency SVG Chart */}
-            <div className="mt-4 border border-hairline bg-elevated p-4">
+            <div className="app-card p-4">
               {(() => {
                 const svgW = 340;
-                const svgH = 180;
-                const padL = 34;
+                const svgH = 190;
+                const padL = 36;
                 const padR = 18;
-                const padT = 18;
-                const padB = 28;
+                const padT = 20;
+                const padB = 30;
                 const plotW = svgW - padL - padR;
                 const plotH = svgH - padT - padB;
 
@@ -499,7 +546,6 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
                     role="img"
                     aria-label={t.protocol.rciView.title}
                   >
-                    {/* Y-Axis Gridlines (0, 50, 100) */}
                     {[0, 50, 100].map((val) => {
                       const gy = yForScore(val);
                       return (
@@ -513,11 +559,12 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
                             strokeWidth="1"
                           />
                           <text
-                            x={padL - 6}
-                            y={gy + 3}
+                            x={padL - 8}
+                            y={gy + 4}
                             textAnchor="end"
                             fill="var(--text-secondary)"
-                            fontSize="9"
+                            fontSize="11"
+                            fontWeight="700"
                             fontFamily="JetBrains Mono, monospace"
                           >
                             {val}
@@ -526,7 +573,6 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
                       );
                     })}
 
-                    {/* Reliable Recovery Threshold Line (RCI >= +1.96) */}
                     {baselineSession && recoveryTarget < 99 && (
                       <g>
                         <line
@@ -534,63 +580,66 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
                           y1={recoveryY}
                           x2={svgW - padR}
                           y2={recoveryY}
-                          stroke="var(--text-secondary)"
-                          strokeWidth="1"
-                          strokeDasharray="4 3"
+                          stroke="var(--signal-optimal)"
+                          strokeWidth="1.5"
+                          strokeDasharray="5 4"
                         />
                         <text
                           x={svgW - padR}
-                          y={recoveryY - 4}
+                          y={recoveryY - 5}
                           textAnchor="end"
-                          fill="var(--text-secondary)"
-                          fontSize="8"
-                          fontFamily="JetBrains Mono, monospace"
+                          fill="var(--signal-optimal)"
+                          fontSize="10"
+                          fontWeight="700"
+                          fontFamily="Plus Jakarta Sans, sans-serif"
                         >
-                          RCI +1.96 ({Math.round(recoveryTarget)})
+                          Hedef: {Math.round(recoveryTarget)} puan
                         </text>
                       </g>
                     )}
 
-                    {/* Trajectory Polyline */}
                     {points.length >= 2 && (
                       <polyline
                         fill="none"
-                        stroke="var(--text-primary)"
-                        strokeWidth="2"
+                        stroke="var(--accent-primary)"
+                        strokeWidth="3.5"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
                         points={polylineStr}
                       />
                     )}
 
-                    {/* Session Data Nodes */}
                     {points.map((p) => (
                       <g key={p.idx}>
-                        <rect
-                          x={p.x - 4}
-                          y={p.y - 4}
-                          width="8"
-                          height="8"
-                          fill="var(--text-primary)"
+                        <circle
+                          cx={p.x}
+                          cy={p.y}
+                          r="6"
+                          fill="var(--accent-primary)"
+                          stroke="var(--bg-card)"
+                          strokeWidth="2.5"
                         />
                         <text
                           x={p.x}
-                          y={p.y - 9}
+                          y={p.y - 12}
                           textAnchor="middle"
                           fill="var(--text-primary)"
-                          fontSize="10"
-                          fontWeight="600"
+                          fontSize="12"
+                          fontWeight="800"
                           fontFamily="JetBrains Mono, monospace"
                         >
                           {p.cii}
                         </text>
                         <text
                           x={p.x}
-                          y={svgH - 8}
+                          y={svgH - 6}
                           textAnchor="middle"
                           fill="var(--text-secondary)"
-                          fontSize="9"
-                          fontFamily="JetBrains Mono, monospace"
+                          fontSize="11"
+                          fontWeight="700"
+                          fontFamily="Plus Jakarta Sans, sans-serif"
                         >
-                          {p.idx === 0 ? t.protocol.rciView.chartBaselineLabel : `T${p.idx}`}
+                          {p.idx === 0 ? t.protocol.rciView.chartBaselineLabel : `${p.idx + 1}. Test`}
                         </text>
                       </g>
                     ))}
@@ -599,47 +648,39 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
               })()}
 
               {sessions.length < 2 ? (
-                <p className="mt-2 border-t border-hairline pt-2.5 text-xs text-muted">
+                <p className="mt-3 rounded-2xl bg-surface p-3 text-[13.5px] font-medium text-muted">
                   {t.protocol.rciView.emptySingleSession}
                 </p>
               ) : (
                 latestRci && (
-                  <div className="mt-2 border-t border-hairline pt-2.5 text-xs">
-                    <span className="clinical-metric font-semibold text-ink">
-                      RCI = {latestRci.rciScore >= 0 ? '+' : ''}
-                      {latestRci.rciScore.toFixed(2)}
-                    </span>{' '}
-                    —{' '}
-                    <span className="text-muted">
-                      {t.protocol.rciView.classifications[latestRci.classification]}
-                    </span>
+                  <div className="mt-3 rounded-2xl bg-optimalSoft p-3 text-[13.5px] font-bold text-optimal">
+                    {t.protocol.rciView.classifications[latestRci.classification]}
                   </div>
                 )
               )}
             </div>
 
             {/* Session Log */}
-            <div className="mt-4">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-muted">
+            <div className="app-card p-4">
+              <div className="text-[13px] font-bold text-muted">
                 {t.protocol.rciView.historyTitle}
               </div>
-              <div className="mt-1.5 divide-y divide-hairline border border-hairline text-xs">
+              <div className="mt-2 divide-y divide-hairline text-[14px]">
                 {sessions.map((s, idx) => (
                   <div
                     key={s.sessionId}
-                    className="flex items-center justify-between px-3 py-2.5"
+                    className="flex items-center justify-between py-2.5"
                   >
                     <div>
-                      <span className="clinical-metric font-semibold text-ink">
-                        #{String(idx + 1).padStart(2, '0')}
+                      <span className="clinical-metric font-extrabold text-ink">
+                        #{idx + 1}
                       </span>{' '}
-                      <span className="text-muted">{s.createdAtIso.slice(0, 10)}</span>
+                      <span className="font-medium text-muted">
+                        {s.createdAtIso.slice(0, 10)}
+                      </span>
                     </div>
-                    <div className="clinical-metric font-semibold text-ink">
-                      CII {s.compositeCii}/100
-                      {s.report.rci
-                        ? ` · RCI ${s.report.rci.rciScore >= 0 ? '+' : ''}${s.report.rci.rciScore.toFixed(2)}`
-                        : ''}
+                    <div className="clinical-metric font-extrabold text-accent">
+                      {s.compositeCii} / 100
                     </div>
                   </div>
                 ))}
@@ -649,102 +690,108 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
             <button
               type="button"
               onClick={onStartWeeklyRetest}
-              className="mt-4 w-full bg-actionFill py-3.5 text-xs font-semibold uppercase tracking-wider text-actionText"
+              className="primary-cta flex w-full items-center justify-center gap-2 py-4 text-[15.5px] font-extrabold"
             >
-              {t.protocol.rciView.triggerRetestBtn} →
+              <span>{t.protocol.rciView.triggerRetestBtn}</span>
+              <ArrowRight className="h-5 w-5" />
             </button>
           </div>
         )}
 
-        {/* TAB 4: SETTINGS & KVKK/GDPR ERASURE */}
+        {/* TAB 4: SETTINGS */}
         {activeTab === 'SETTINGS' && (
-          <div className="space-y-5">
-            <header className="border-b border-hairline pb-3">
-              <h1 className="clinical-metric text-xs font-semibold uppercase tracking-wider">
+          <div className="space-y-4">
+            <header>
+              <h1 className="text-[22px] font-extrabold tracking-tight text-ink">
                 {t.protocol.settings.title}
               </h1>
             </header>
 
-            {/* Language Switcher */}
-            <div>
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-muted">
-                {t.protocol.settings.languageLabel}
+            <div className="app-card space-y-4 p-4">
+              {/* Language Switcher */}
+              <div>
+                <div className="text-[13.5px] font-bold text-ink">
+                  {t.protocol.settings.languageLabel}
+                </div>
+                <div className="mt-2 grid grid-cols-2 gap-1.5 rounded-2xl bg-surface p-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void triggerSelectionHaptic();
+                      void setLocale('tr');
+                    }}
+                    className={`rounded-xl py-2.5 text-[13.5px] font-bold ${
+                      locale === 'tr'
+                        ? 'bg-accent text-white shadow-sm'
+                        : 'text-muted hover:text-ink'
+                    }`}
+                  >
+                    Türkçe (TR)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void triggerSelectionHaptic();
+                      void setLocale('en');
+                    }}
+                    className={`rounded-xl py-2.5 text-[13.5px] font-bold ${
+                      locale === 'en'
+                        ? 'bg-accent text-white shadow-sm'
+                        : 'text-muted hover:text-ink'
+                    }`}
+                  >
+                    English (EN)
+                  </button>
+                </div>
               </div>
-              <div className="mt-1.5 grid grid-cols-2 border border-hairline">
-                <button
-                  type="button"
-                  onClick={() => {
-                    void triggerSelectionHaptic();
-                    void setLocale('tr');
-                  }}
-                  className={`py-2.5 text-xs font-semibold ${
-                    locale === 'tr'
-                      ? 'bg-actionFill text-actionText'
-                      : 'bg-surface text-muted'
-                  }`}
-                >
-                  Türkçe (TR)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    void triggerSelectionHaptic();
-                    void setLocale('en');
-                  }}
-                  className={`py-2.5 text-xs font-semibold ${
-                    locale === 'en'
-                      ? 'bg-actionFill text-actionText'
-                      : 'bg-surface text-muted'
-                  }`}
-                >
-                  English (EN)
-                </button>
+
+              {/* Theme Switcher */}
+              <div>
+                <div className="text-[13.5px] font-bold text-ink">
+                  {t.protocol.settings.themeLabel}
+                </div>
+                <div className="mt-2 grid grid-cols-2 gap-1.5 rounded-2xl bg-surface p-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void triggerSelectionHaptic();
+                      void setTheme('light');
+                    }}
+                    className={`rounded-xl py-2.5 text-[13.5px] font-bold ${
+                      theme === 'light'
+                        ? 'bg-accent text-white shadow-sm'
+                        : 'text-muted hover:text-ink'
+                    }`}
+                  >
+                    {t.protocol.settings.themeLight}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void triggerSelectionHaptic();
+                      void setTheme('dark');
+                    }}
+                    className={`rounded-xl py-2.5 text-[13.5px] font-bold ${
+                      theme === 'dark'
+                        ? 'bg-accent text-white shadow-sm'
+                        : 'text-muted hover:text-ink'
+                    }`}
+                  >
+                    {t.protocol.settings.themeDark}
+                  </button>
+                </div>
               </div>
             </div>
 
-            {/* Theme Switcher */}
-            <div>
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-muted">
-                {t.protocol.settings.themeLabel}
-              </div>
-              <div className="mt-1.5 grid grid-cols-2 border border-hairline">
-                <button
-                  type="button"
-                  onClick={() => {
-                    void triggerSelectionHaptic();
-                    void setTheme('light');
-                  }}
-                  className={`px-2 py-2.5 text-xs font-semibold ${
-                    theme === 'light'
-                      ? 'bg-actionFill text-actionText'
-                      : 'bg-surface text-muted'
-                  }`}
-                >
-                  {t.protocol.settings.themeLight}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    void triggerSelectionHaptic();
-                    void setTheme('dark');
-                  }}
-                  className={`px-2 py-2.5 text-xs font-semibold ${
-                    theme === 'dark'
-                      ? 'bg-actionFill text-actionText'
-                      : 'bg-surface text-muted'
-                  }`}
-                >
-                  {t.protocol.settings.themeDark}
-                </button>
-              </div>
-            </div>
-
-            {/* Local Notification Reminders */}
-            <div className="border border-hairline bg-elevated p-3.5">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold uppercase tracking-wider text-ink">
-                  {t.protocol.settings.notificationsLabel}
-                </span>
+            {/* Reminders */}
+            <div className="app-card p-4">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <Bell className="h-5 w-5 text-accent" />
+                  <span className="text-[14.5px] font-extrabold text-ink">
+                    {t.protocol.settings.notificationsLabel}
+                  </span>
+                </div>
                 <button
                   type="button"
                   onClick={() => {
@@ -759,10 +806,10 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
                       }
                     })();
                   }}
-                  className={`border px-3 py-1 text-xs font-semibold ${
+                  className={`rounded-full px-4 py-1.5 text-xs font-extrabold ${
                     profile.notificationsEnabled
-                      ? 'border-ink bg-actionFill text-actionText'
-                      : 'border-hairline bg-surface text-muted'
+                      ? 'bg-optimal text-white'
+                      : 'bg-elevated text-muted'
                   }`}
                 >
                   {profile.notificationsEnabled
@@ -770,32 +817,39 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
                     : t.protocol.settings.notificationsInactive}
                 </button>
               </div>
-              <p className="mt-2 text-[11px] leading-relaxed text-muted">
+              <p className="mt-2 text-[13px] font-medium text-muted">
                 {t.protocol.settings.notificationsDesc}
               </p>
             </div>
 
-            {/* Subscription & Report Shortcuts */}
-            <div className="space-y-2 border border-hairline p-3.5 text-xs">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-muted">
+            {/* Subscription & Links */}
+            <div className="app-card space-y-3 p-4">
+              <div className="text-[13px] font-bold text-muted">
                 {t.protocol.settings.subscriptionSection}
               </div>
-              <div className="font-medium text-ink">
+              <div className="text-[15px] font-extrabold text-optimal">
                 {billingService.isWebDevPreviewMode()
                   ? t.protocol.settings.subscriptionSandbox
                   : t.protocol.settings.subscriptionActive}
               </div>
-              <p className="text-[11px] text-muted">
+              <p className="text-[12.5px] font-medium text-muted">
                 {t.protocol.settings.manageStoreSubHint}
               </p>
 
               {restoreFeedback && (
-                <div className="border border-hairline bg-elevated p-2 text-[11px] text-ink">
+                <div className="rounded-xl bg-accentSoft p-3 text-[13px] font-bold text-accent">
                   {restoreFeedback}
                 </div>
               )}
 
-              <div className="grid grid-cols-1 gap-2 pt-2">
+              <div className="grid grid-cols-1 gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={onOpenLatestReport}
+                  className="rounded-xl border border-hairline bg-surface py-3 text-[13.5px] font-bold text-ink"
+                >
+                  {t.protocol.settings.viewLatestReportBtn}
+                </button>
                 <button
                   type="button"
                   onClick={() => {
@@ -807,23 +861,17 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
                       );
                     });
                   }}
-                  className="border border-hairline py-2 text-xs font-semibold hover:border-ink"
+                  className="rounded-xl border border-hairline bg-surface py-3 text-[13.5px] font-bold text-ink"
                 >
                   {t.protocol.settings.restorePurchasesBtn}
                 </button>
                 <button
                   type="button"
-                  onClick={onOpenLatestReport}
-                  className="border border-hairline py-2 text-xs font-semibold hover:border-ink"
-                >
-                  {t.protocol.settings.viewLatestReportBtn}
-                </button>
-                <button
-                  type="button"
                   onClick={() => setMethodologyOpen(true)}
-                  className="border border-hairline py-2 text-xs font-semibold hover:border-ink"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-hairline bg-surface py-3 text-[13.5px] font-bold text-accent"
                 >
-                  {t.protocol.settings.methodologyBtn}
+                  <BookOpen className="h-4 w-4" />
+                  <span>{t.protocol.settings.methodologyBtn}</span>
                 </button>
                 <div className="grid grid-cols-2 gap-2">
                   <button
@@ -831,7 +879,7 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
                     onClick={() => {
                       void openExternalLegalUrl(LEGAL_URLS.termsOfUse);
                     }}
-                    className="border border-hairline py-2 text-xs font-semibold hover:border-ink"
+                    className="rounded-xl border border-hairline bg-surface py-2.5 text-[13px] font-bold text-muted hover:text-ink"
                   >
                     {t.paywall.termsLink}
                   </button>
@@ -840,7 +888,7 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
                     onClick={() => {
                       void openExternalLegalUrl(LEGAL_URLS.privacyPolicy);
                     }}
-                    className="border border-hairline py-2 text-xs font-semibold hover:border-ink"
+                    className="rounded-xl border border-hairline bg-surface py-2.5 text-[13px] font-bold text-muted hover:text-ink"
                   >
                     {t.paywall.privacyLink}
                   </button>
@@ -848,18 +896,19 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
               </div>
             </div>
 
-            {/* KVKK / GDPR Atomic Data Wipe */}
-            <div className="border border-deviation p-3.5">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-deviation">
-                {t.protocol.settings.dataEraseSection}
+            {/* Data Wipe */}
+            <div className="rounded-3xl border border-deviation/40 bg-deviationSoft p-4">
+              <div className="flex items-center gap-2 text-[14.5px] font-extrabold text-deviation">
+                <Trash2 className="h-4 w-4" />
+                <span>{t.protocol.settings.dataEraseSection}</span>
               </div>
-              <p className="mt-1.5 text-xs leading-relaxed text-muted">
+              <p className="mt-1 text-[13px] font-medium text-ink/80">
                 {t.protocol.settings.dataEraseDesc}
               </p>
               <button
                 type="button"
                 onClick={() => setConfirmWipeOpen(true)}
-                className="mt-3 w-full border border-deviation py-2.5 text-xs font-semibold uppercase tracking-wider text-deviation hover:bg-deviation hover:text-white"
+                className="mt-3 w-full rounded-xl bg-deviation py-3 text-[13.5px] font-extrabold text-white"
               >
                 {t.protocol.settings.dataEraseBtn}
               </button>
@@ -868,17 +917,18 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
         )}
       </div>
 
-      {/* Minimalist 4-Tab Bottom Navigation */}
-      <nav className="grid grid-cols-4 border-t border-hairline pt-2">
+      {/* Modern Iconified 4-Tab Bottom Bar */}
+      <nav className="grid grid-cols-4 gap-1 rounded-2xl border border-hairline bg-card p-1.5 shadow-card">
         {(
           [
-            { id: 'PROTOCOL' as const, label: t.protocol.tabs.protocol },
-            { id: 'EXERCISES' as const, label: t.protocol.tabs.exercises },
-            { id: 'RCI_CHART' as const, label: t.protocol.tabs.rciChart },
-            { id: 'SETTINGS' as const, label: t.protocol.tabs.settings },
+            { id: 'PROTOCOL' as const, label: t.protocol.tabs.protocol, Icon: CalendarCheck },
+            { id: 'EXERCISES' as const, label: t.protocol.tabs.exercises, Icon: Gamepad2 },
+            { id: 'RCI_CHART' as const, label: t.protocol.tabs.rciChart, Icon: TrendingUp },
+            { id: 'SETTINGS' as const, label: t.protocol.tabs.settings, Icon: Settings },
           ] as const
         ).map((tab) => {
           const active = activeTab === tab.id;
+          const IconComp = tab.Icon;
           return (
             <button
               key={tab.id}
@@ -887,11 +937,12 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
                 void triggerSelectionHaptic();
                 setActiveTab(tab.id);
               }}
-              className={`py-2 text-center text-xs tracking-tight ${
-                active ? 'font-semibold text-ink underline underline-offset-4' : 'text-muted'
+              className={`flex flex-col items-center justify-center gap-1 rounded-xl py-2 text-[12px] font-bold transition-all ${
+                active ? 'bg-accentSoft text-accent' : 'text-muted hover:text-ink'
               }`}
             >
-              {tab.label}
+              <IconComp className="h-5 w-5" />
+              <span>{tab.label}</span>
             </button>
           );
         })}
@@ -911,30 +962,30 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-surface/95 p-6 text-ink"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-6 text-ink backdrop-blur-sm"
         >
-          <div className="max-w-md border-2 border-deviation bg-surface p-5">
-            <h2 className="clinical-metric text-xs font-semibold uppercase tracking-wider text-deviation">
+          <div className="app-card max-w-md p-6">
+            <h2 className="text-[18px] font-extrabold text-deviation">
               {t.protocol.settings.dataEraseConfirmTitle}
             </h2>
-            <p className="mt-3 text-xs leading-relaxed text-ink">
+            <p className="mt-2.5 text-[14px] font-medium leading-relaxed text-muted">
               {t.protocol.settings.dataEraseConfirmBody}
             </p>
-            <div className="mt-5 space-y-2">
+            <div className="mt-5 space-y-2.5">
               <button
                 type="button"
                 onClick={() => {
                   setConfirmWipeOpen(false);
                   void onWipeAllData();
                 }}
-                className="w-full bg-deviation py-3 text-xs font-semibold uppercase tracking-wider text-white"
+                className="w-full rounded-2xl bg-deviation py-3.5 text-[14.5px] font-extrabold text-white"
               >
                 {t.protocol.settings.dataEraseFinalBtn}
               </button>
               <button
                 type="button"
                 onClick={() => setConfirmWipeOpen(false)}
-                className="w-full border border-hairline py-2.5 text-xs font-semibold uppercase text-ink"
+                className="w-full rounded-2xl border border-hairline bg-surface py-3 text-[14px] font-bold text-ink"
               >
                 {t.common.cancel}
               </button>

@@ -1,5 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ChronometryCanvasRunner } from '../engine/ChronometryCanvasRunner';
+import { ArrowRight, CheckCircle2, Wind, X } from 'lucide-react';
+import {
+  ChronometryCanvasRunner,
+  drawRoundedRect,
+} from '../engine/ChronometryCanvasRunner';
 import {
   setChronometryHapticsLock,
   triggerLightClinicalHaptic,
@@ -14,10 +18,6 @@ interface ResonanceBreathingPlayerProps {
   onCancel: () => void;
 }
 
-/**
- * 4-2-6 Second Paced Resonance Breathing Regulator (5.0 breaths/min — Lehrer et al., 2000).
- * Smooth cosine radius interpolation (44px <-> 112px) with subtle phase-transition haptics.
- */
 export const ResonanceBreathingPlayer: React.FC<ResonanceBreathingPlayerProps> = ({
   dayNumber,
   targetCycles,
@@ -33,11 +33,10 @@ export const ResonanceBreathingPlayer: React.FC<ResonanceBreathingPlayerProps> =
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    // Ensure haptics are UNLOCKED for breathing phase cues
     setChronometryHapticsLock(false);
     const runner = new ChronometryCanvasRunner(canvas);
 
-    const cycleMs = 12000; // 4000ms Inhale + 2000ms Hold + 6000ms Exhale
+    const cycleMs = 12000;
     const totalMs = targetCycles * cycleMs;
 
     let startMs: number | null = null;
@@ -54,23 +53,33 @@ export const ResonanceBreathingPlayer: React.FC<ResonanceBreathingPlayerProps> =
         ctx.fillStyle = colors.bgPrimary;
         ctx.fillRect(0, 0, w, h);
 
-        // Header
-        const padX = 24;
-        const topY = 28;
-        ctx.fillStyle = colors.textPrimary;
-        ctx.font = '600 12px "JetBrains Mono", monospace';
+        const padX = 22;
+        const topY = 34;
+        ctx.fillStyle = colors.accentPrimary;
+        ctx.font = '700 14px "Plus Jakarta Sans", sans-serif';
         ctx.textAlign = 'left';
-        ctx.fillText('4-2-6 RESONANCE · 5.0 BPM', padX, topY);
+        ctx.fillText(t.protocol.exercises.RESONANCE_BREATHING.title, padX, topY);
 
         const cycleIdx = Math.min(targetCycles, Math.floor(elapsedMs / cycleMs) + 1);
+        ctx.fillStyle = colors.textPrimary;
+        ctx.font = '700 15px "JetBrains Mono", monospace';
         ctx.textAlign = 'right';
         ctx.fillText(`${cycleIdx} / ${targetCycles}`, w - padX, topY);
 
         const progress = Math.min(1, elapsedMs / totalMs);
-        ctx.fillStyle = colors.borderHairline;
-        ctx.fillRect(padX, topY + 12, w - padX * 2, 2);
-        ctx.fillStyle = colors.textPrimary;
-        ctx.fillRect(padX, topY + 12, (w - padX * 2) * progress, 2);
+        drawRoundedRect(ctx, padX, topY + 14, w - padX * 2, 8, 4);
+        ctx.fillStyle = colors.bgElevated;
+        ctx.fill();
+        drawRoundedRect(
+          ctx,
+          padX,
+          topY + 14,
+          Math.max(10, (w - padX * 2) * progress),
+          8,
+          4
+        );
+        ctx.fillStyle = colors.accentPrimary;
+        ctx.fill();
 
         if (elapsedMs >= totalMs && !finished) {
           finished = true;
@@ -82,25 +91,25 @@ export const ResonanceBreathingPlayer: React.FC<ResonanceBreathingPlayerProps> =
         }
 
         const withinCycleMs = elapsedMs % cycleMs;
-        let radius = 44;
+        let radius = 48;
         let phaseLabel = t.protocol.exercises.RESONANCE_BREATHING.phaseInhale;
         let phaseRemainingSec = '4.0';
         let phaseTag = 'INHALE';
 
         if (withinCycleMs < 4000) {
           const p = withinCycleMs / 4000;
-          radius = 44 + (112 - 44) * 0.5 * (1 - Math.cos(Math.PI * p));
+          radius = 48 + (116 - 48) * 0.5 * (1 - Math.cos(Math.PI * p));
           phaseLabel = t.protocol.exercises.RESONANCE_BREATHING.phaseInhale;
           phaseRemainingSec = ((4000 - withinCycleMs) / 1000).toFixed(1);
           phaseTag = `C${cycleIdx}_INHALE`;
         } else if (withinCycleMs < 6000) {
-          radius = 112;
+          radius = 116;
           phaseLabel = t.protocol.exercises.RESONANCE_BREATHING.phaseHold;
           phaseRemainingSec = ((6000 - withinCycleMs) / 1000).toFixed(1);
           phaseTag = `C${cycleIdx}_HOLD`;
         } else {
           const p = (withinCycleMs - 6000) / 6000;
-          radius = 112 - (112 - 44) * 0.5 * (1 - Math.cos(Math.PI * p));
+          radius = 116 - (116 - 48) * 0.5 * (1 - Math.cos(Math.PI * p));
           phaseLabel = t.protocol.exercises.RESONANCE_BREATHING.phaseExhale;
           phaseRemainingSec = ((12000 - withinCycleMs) / 1000).toFixed(1);
           phaseTag = `C${cycleIdx}_EXHALE`;
@@ -112,42 +121,35 @@ export const ResonanceBreathingPlayer: React.FC<ResonanceBreathingPlayerProps> =
         }
 
         const cx = w / 2;
-        const cy = h * 0.48;
+        const cy = h * 0.47;
 
-        // Outer reference boundary (r = 112) and inner floor (r = 44)
         ctx.strokeStyle = colors.borderHairline;
-        ctx.lineWidth = 1;
+        ctx.lineWidth = 1.5;
         ctx.beginPath();
-        ctx.arc(cx, cy, 112, 0, Math.PI * 2);
+        ctx.arc(cx, cy, 116, 0, Math.PI * 2);
         ctx.stroke();
 
-        ctx.beginPath();
-        ctx.arc(cx, cy, 44, 0, Math.PI * 2);
-        ctx.stroke();
-
-        // Active breathing circle
-        ctx.fillStyle = colors.bgElevated;
+        ctx.fillStyle = colors.accentSoft;
         ctx.beginPath();
         ctx.arc(cx, cy, radius, 0, Math.PI * 2);
         ctx.fill();
 
-        ctx.strokeStyle = colors.textPrimary;
-        ctx.lineWidth = 1.75;
+        ctx.strokeStyle = colors.accentPrimary;
+        ctx.lineWidth = 3;
         ctx.beginPath();
         ctx.arc(cx, cy, radius, 0, Math.PI * 2);
         ctx.stroke();
 
-        // Tabular-nums timer inside circle
-        ctx.fillStyle = colors.textPrimary;
-        ctx.font = '600 22px "JetBrains Mono", monospace';
+        ctx.fillStyle = colors.accentPrimary;
+        ctx.font = '700 26px "JetBrains Mono", monospace';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(`${phaseRemainingSec}s`, cx, cy);
         ctx.textBaseline = 'alphabetic';
 
-        // Phase cue below circle
-        ctx.font = '600 13px "JetBrains Mono", monospace';
-        ctx.fillText(phaseLabel, cx, cy + 154);
+        ctx.fillStyle = colors.textPrimary;
+        ctx.font = '800 18px "Plus Jakarta Sans", sans-serif';
+        ctx.fillText(phaseLabel, cx, cy + 162);
       },
       () => undefined
     );
@@ -159,46 +161,45 @@ export const ResonanceBreathingPlayer: React.FC<ResonanceBreathingPlayerProps> =
 
   if (stage === 'BRIEFING') {
     return (
-      <div className="safe-screen flex flex-col justify-between bg-surface text-ink">
+      <div className="safe-screen mx-auto flex max-w-lg flex-col justify-between bg-surface text-ink">
         <div>
-          <div className="flex items-center justify-between border-b border-hairline pb-3">
-            <span className="clinical-metric text-xs uppercase tracking-wider text-muted">
-              {t.protocol.exercises.RESONANCE_BREATHING.title}
+          <div className="flex items-center justify-between pb-3">
+            <span className="rounded-full bg-accentSoft px-3.5 py-1.5 text-xs font-bold text-accent">
+              {targetCycles} {t.common.cyclesUnit}
             </span>
             <button
               type="button"
               onClick={onCancel}
-              className="clinical-metric text-xs uppercase text-muted hover:text-ink"
+              className="inline-flex items-center gap-1 rounded-xl border border-hairline bg-card px-3 py-1.5 text-xs font-bold text-ink"
             >
-              {t.common.close}
+              <X className="h-4 w-4" />
+              <span>{t.common.close}</span>
             </button>
           </div>
 
-          <h1 className="mt-6 text-xl font-semibold tracking-tight">
-            {t.protocol.exercises.RESONANCE_BREATHING.title}
-          </h1>
-          <p className="mt-1 text-xs text-muted">
-            {t.protocol.exercises.RESONANCE_BREATHING.subtitle}
-          </p>
-
-          <div className="mt-6 border border-hairline bg-elevated p-4 text-sm leading-relaxed">
-            {t.protocol.exercises.RESONANCE_BREATHING.instruction}
-          </div>
-
-          <div className="mt-4 flex items-center justify-between border border-hairline px-4 py-3 text-xs">
-            <span className="text-muted">{t.welcome.specDurationLabel}</span>
-            <span className="clinical-metric font-semibold">
-              {targetCycles} {t.common.cyclesUnit} ({targetCycles * 12} {t.common.secUnit})
-            </span>
+          <div className="app-card mt-4 p-6 text-center">
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-accentSoft text-accent">
+              <Wind className="h-8 w-8" />
+            </div>
+            <h1 className="mt-4 text-[23px] font-extrabold tracking-tight text-ink">
+              {t.protocol.exercises.RESONANCE_BREATHING.title}
+            </h1>
+            <p className="mt-1.5 text-[14px] font-semibold text-muted">
+              {t.protocol.exercises.RESONANCE_BREATHING.subtitle}
+            </p>
+            <div className="mt-5 rounded-2xl bg-surface p-4 text-left text-[15px] font-semibold leading-relaxed text-ink">
+              {t.protocol.exercises.RESONANCE_BREATHING.instruction}
+            </div>
           </div>
         </div>
 
         <button
           type="button"
           onClick={() => setStage('ACTIVE')}
-          className="w-full bg-actionFill py-4 text-sm font-semibold uppercase tracking-wider text-actionText"
+          className="primary-cta flex w-full items-center justify-center gap-2 py-4 text-[16px] font-extrabold"
         >
-          {t.protocol.startExerciseBtn} →
+          <span>{t.common.readyStartBtn}</span>
+          <ArrowRight className="h-5 w-5" />
         </button>
       </div>
     );
@@ -209,30 +210,32 @@ export const ResonanceBreathingPlayer: React.FC<ResonanceBreathingPlayerProps> =
   }
 
   return (
-    <div className="safe-screen flex flex-col justify-between bg-surface text-ink">
-      <div>
-        <div className="border-b border-hairline pb-3">
-          <span className="clinical-metric text-xs uppercase tracking-wider text-muted">
+    <div className="safe-screen mx-auto flex max-w-lg flex-col justify-between bg-surface text-ink">
+      <div className="my-auto">
+        <div className="app-card p-6 text-center">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-optimalSoft text-optimal">
+            <CheckCircle2 className="h-8 w-8" />
+          </div>
+          <div className="mt-3 text-[15px] font-extrabold text-optimal">
             {t.protocol.exercises.finishSummaryTitle}
-          </span>
-        </div>
-
-        <div className="mt-6 border border-hairline bg-elevated p-5">
-          <div className="clinical-metric text-4xl font-semibold">100%</div>
-          <div className="mt-4 space-y-2 border-t border-hairline pt-4 text-xs">
+          </div>
+          <div className="clinical-metric mt-2 text-[48px] font-extrabold text-ink">
+            %100
+          </div>
+          <div className="mt-5 space-y-2.5 border-t border-hairline pt-4 text-[14px]">
             <div className="flex justify-between">
-              <span className="text-muted">
+              <span className="font-semibold text-muted">
                 {t.protocol.exercises.RESONANCE_BREATHING.metricCycles}
               </span>
-              <span className="clinical-metric font-semibold">
+              <span className="clinical-metric font-extrabold text-ink">
                 {targetCycles} / {targetCycles}
               </span>
             </div>
             <div className="flex justify-between">
-              <span className="text-muted">
+              <span className="font-semibold text-muted">
                 {t.protocol.exercises.RESONANCE_BREATHING.metricAdherence}
               </span>
-              <span className="clinical-metric font-semibold">100%</span>
+              <span className="clinical-metric font-extrabold text-ink">%100</span>
             </div>
           </div>
         </div>
@@ -255,9 +258,10 @@ export const ResonanceBreathingPlayer: React.FC<ResonanceBreathingPlayerProps> =
             completedAtEpochMs: Date.now(),
           });
         }}
-        className="w-full bg-actionFill py-4 text-sm font-semibold uppercase tracking-wider text-actionText"
+        className="primary-cta flex w-full items-center justify-center gap-2 py-4 text-[16px] font-extrabold"
       >
-        {t.protocol.exercises.saveAndReturnBtn} →
+        <span>{t.protocol.exercises.saveAndReturnBtn}</span>
+        <ArrowRight className="h-5 w-5" />
       </button>
     </div>
   );

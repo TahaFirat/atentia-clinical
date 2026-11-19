@@ -4,29 +4,43 @@
 
 :root,
 [data-theme='light'] {
-  --bg-primary: #F7F7F5;
-  --bg-surface: #F7F7F5;
-  --bg-elevated: #EFECE6;
-  --text-primary: #111111;
-  --text-secondary: #6E6E6A;
-  --border-hairline: #E4E4E0;
-  --action-fill: #111111;
-  --action-text: #F7F7F5;
-  --signal-deviation: #C93B2B;
-  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --bg-primary: #F3F6FC;
+  --bg-card: #FFFFFF;
+  --bg-elevated: #EAF0FA;
+  --text-primary: #0F172A;
+  --text-secondary: #334155;
+  --border-hairline: #CBD5E1;
+  --action-fill: #4F46E5;
+  --action-text: #FFFFFF;
+  --accent-primary: #4F46E5;
+  --accent-soft: #EEF2FF;
+  --signal-optimal: #059669;
+  --signal-optimal-soft: #ECFDF5;
+  --signal-caution: #D97706;
+  --signal-caution-soft: #FFFBEB;
+  --signal-deviation: #E11D48;
+  --signal-deviation-soft: #FFF1F2;
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, sans-serif;
   --font-mono: 'JetBrains Mono', 'SF Mono', 'Roboto Mono', ui-monospace, monospace;
 }
 
 [data-theme='dark'] {
-  --bg-primary: #0A0A0A;
-  --bg-surface: #0A0A0A;
-  --bg-elevated: #121212;
-  --text-primary: #F2F2EE;
-  --text-secondary: #8E8E8A;
-  --border-hairline: #222222;
-  --action-fill: #F2F2EE;
-  --action-text: #0A0A0A;
-  --signal-deviation: #E04F3E;
+  --bg-primary: #0B1120;
+  --bg-card: #131C31;
+  --bg-elevated: #1C2844;
+  --text-primary: #F8FAFC;
+  --text-secondary: #CBD5E1;
+  --border-hairline: #2B3B5E;
+  --action-fill: #6366F1;
+  --action-text: #FFFFFF;
+  --accent-primary: #818CF8;
+  --accent-soft: rgba(99, 102, 241, 0.16);
+  --signal-optimal: #34D399;
+  --signal-optimal-soft: rgba(16, 185, 129, 0.15);
+  --signal-caution: #FBBF24;
+  --signal-caution-soft: rgba(245, 158, 11, 0.15);
+  --signal-deviation: #FB7185;
+  --signal-deviation-soft: rgba(244, 63, 94, 0.16);
 }
 
 html,
@@ -34,6 +48,9 @@ body {
   background-color: var(--bg-primary);
   color: var(--text-primary);
   font-family: var(--font-sans);
+  font-weight: 500;
+  font-size: 16px;
+  line-height: 1.55;
   margin: 0;
   padding: 0;
   min-height: 100dvh;
@@ -46,19 +63,40 @@ body {
 .clinical-metric {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums lining-nums;
+  font-weight: 700;
   letter-spacing: -0.02em;
 }
 
 .safe-screen {
   min-height: 100dvh;
-  padding-top: max(16px, env(safe-area-inset-top));
-  padding-bottom: max(20px, env(safe-area-inset-bottom));
-  padding-left: max(24px, env(safe-area-inset-left));
-  padding-right: max(24px, env(safe-area-inset-right));
+  padding-top: max(18px, env(safe-area-inset-top));
+  padding-bottom: max(22px, env(safe-area-inset-bottom));
+  padding-left: max(20px, env(safe-area-inset-left));
+  padding-right: max(20px, env(safe-area-inset-right));
+}
+
+.app-card {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-hairline);
+  border-radius: 20px;
+  box-shadow: 0 4px 20px -4px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+
+.primary-cta {
+  background: linear-gradient(135deg, #4F46E5 0%, #2563EB 100%);
+  color: #FFFFFF;
+  border-radius: 16px;
+  font-weight: 700;
+  box-shadow: 0 10px 24px -6px rgba(79, 70, 229, 0.38);
+  transition: transform 120ms ease, box-shadow 150ms ease, opacity 150ms ease;
+}
+
+.primary-cta:active {
+  transform: scale(0.985);
 }
 
 .clinical-transition {
-  transition-property: opacity, border-color, background-color, color;
-  transition-duration: 150ms;
+  transition-property: opacity, border-color, background-color, color, transform, box-shadow;
+  transition-duration: 160ms;
   transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
 }

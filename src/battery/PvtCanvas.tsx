@@ -1,5 +1,8 @@
 import React, { useEffect, useRef } from 'react';
-import { ChronometryCanvasRunner } from '../engine/ChronometryCanvasRunner';
+import {
+  ChronometryCanvasRunner,
+  drawRoundedRect,
+} from '../engine/ChronometryCanvasRunner';
 import { generatePvtIsiSequenceMs } from './sequenceGenerators';
 import type { RawTrialRecord } from '../types/battery';
 
@@ -16,10 +19,6 @@ interface PvtCanvasProps {
   onComplete: (trials: RawTrialRecord[], detectedHz: number) => void;
 }
 
-/**
- * Imperative Ultra-Short PVT-B Canvas (25.0s, 8 stratified stimuli, live ms counter, 355ms micro-lapse threshold).
- * Zero React re-renders and zero haptics/audio during measurement.
- */
 export const PvtCanvas: React.FC<PvtCanvasProps> = React.memo(
   ({
     sessionId,
@@ -75,31 +74,44 @@ export const PvtCanvas: React.FC<PvtCanvasProps> = React.memo(
           ctx.fillStyle = colors.bgPrimary;
           ctx.fillRect(0, 0, w, h);
 
-          // Header & Progress
-          const padX = 24;
-          const topY = 28;
-          ctx.fillStyle = colors.textPrimary;
-          ctx.font = '600 12px "JetBrains Mono", monospace';
+          const padX = 22;
+          const topY = 34;
+
+          ctx.fillStyle = colors.accentPrimary;
+          ctx.font = '700 14px "Plus Jakarta Sans", sans-serif';
           ctx.textAlign = 'left';
           ctx.fillText(badgeLabel, padX, topY);
 
           const remSec = Math.max(0, Math.ceil((25000 - elapsedMs) / 1000));
+          ctx.fillStyle = colors.textPrimary;
+          ctx.font = '700 15px "JetBrains Mono", monospace';
           ctx.textAlign = 'right';
           ctx.fillText(`00:${String(remSec).padStart(2, '0')} s`, w - padX, topY);
 
           const progress = Math.min(1, elapsedMs / 25000);
-          ctx.fillStyle = colors.borderHairline;
-          ctx.fillRect(padX, topY + 12, w - padX * 2, 2);
-          ctx.fillStyle = colors.textPrimary;
-          ctx.fillRect(padX, topY + 12, (w - padX * 2) * progress, 2);
+          drawRoundedRect(ctx, padX, topY + 14, w - padX * 2, 8, 4);
+          ctx.fillStyle = colors.bgElevated;
+          ctx.fill();
+
+          drawRoundedRect(
+            ctx,
+            padX,
+            topY + 14,
+            Math.max(10, (w - padX * 2) * progress),
+            8,
+            4
+          );
+          ctx.fillStyle = colors.accentPrimary;
+          ctx.fill();
 
           // Rule cues
-          ctx.fillStyle = colors.textPrimary;
-          ctx.font = '600 11px "Inter", sans-serif';
+          ctx.fillStyle = colors.signalOptimal;
+          ctx.font = '800 14px "Plus Jakarta Sans", sans-serif';
           ctx.textAlign = 'center';
-          ctx.fillText(ruleTopText, w / 2, topY + 46);
+          ctx.fillText(ruleTopText, w / 2, topY + 52, w - 44);
           ctx.fillStyle = colors.textSecondary;
-          ctx.fillText(ruleBottomText, w / 2, topY + 64);
+          ctx.font = '600 13px "Plus Jakarta Sans", sans-serif';
+          ctx.fillText(ruleBottomText, w / 2, topY + 74, w - 44);
 
           if ((elapsedMs >= 25000 && state !== 'COUNTER_ACTIVE') || stimIdx >= isis.length) {
             finalizePvt(hz);
@@ -110,34 +122,40 @@ export const PvtCanvas: React.FC<PvtCanvasProps> = React.memo(
             return;
           }
 
-          // Center 160x72px stimulus box
-          const boxW = 192;
-          const boxH = 80;
+          // Center Rounded Timer Card
+          const boxW = Math.min(w - 56, 268);
+          const boxH = 128;
           const boxX = (w - boxW) / 2;
-          const boxY = h * 0.42 - boxH / 2;
+          const boxY = h * 0.44 - boxH / 2;
 
           const currentIsi = isis[stimIdx] ?? 2200;
 
           if (state === 'WAITING_ISI') {
             if (nowMs - stateStartMs >= currentIsi) {
               state = 'COUNTER_ACTIVE';
-              ctx.strokeStyle = colors.textPrimary;
-              ctx.lineWidth = 1.5;
-              ctx.strokeRect(boxX, boxY, boxW, boxH);
+              drawRoundedRect(ctx, boxX, boxY, boxW, boxH, 28);
+              ctx.fillStyle = colors.signalOptimalSoft;
+              ctx.fill();
+              ctx.strokeStyle = colors.signalOptimal;
+              ctx.lineWidth = 3;
+              ctx.stroke();
 
-              ctx.fillStyle = colors.textPrimary;
-              ctx.font = '600 30px "JetBrains Mono", monospace';
+              ctx.fillStyle = colors.signalOptimal;
+              ctx.font = '700 38px "JetBrains Mono", monospace';
               ctx.textAlign = 'center';
               ctx.textBaseline = 'middle';
-              ctx.fillText('000 ms', w / 2, boxY + boxH / 2);
+              ctx.fillText('0000 ms', w / 2, boxY + boxH / 2);
               stimOnsetMs = performance.now();
             } else {
+              drawRoundedRect(ctx, boxX, boxY, boxW, boxH, 28);
+              ctx.fillStyle = colors.bgCard;
+              ctx.fill();
               ctx.strokeStyle = colors.borderHairline;
-              ctx.lineWidth = 1;
-              ctx.strokeRect(boxX, boxY, boxW, boxH);
+              ctx.lineWidth = 2;
+              ctx.stroke();
 
-              ctx.fillStyle = colors.textSecondary;
-              ctx.font = '500 12px "JetBrains Mono", monospace';
+              ctx.fillStyle = colors.signalCaution;
+              ctx.font = '800 20px "Plus Jakarta Sans", sans-serif';
               ctx.textAlign = 'center';
               ctx.textBaseline = 'middle';
               ctx.fillText(waitText, w / 2, boxY + boxH / 2);
@@ -145,7 +163,6 @@ export const PvtCanvas: React.FC<PvtCanvasProps> = React.memo(
           } else if (state === 'COUNTER_ACTIVE') {
             const liveMs = Math.max(0, Math.floor(nowMs - stimOnsetMs));
             if (liveMs >= 2000) {
-              // Auto-timeout at 2000ms
               recorded.push({
                 sessionId,
                 module: 'PVT_B',
@@ -169,47 +186,55 @@ export const PvtCanvas: React.FC<PvtCanvasProps> = React.memo(
               state = 'WAITING_ISI';
               stateStartMs = nowMs;
             } else {
-              ctx.strokeStyle = colors.textPrimary;
-              ctx.lineWidth = 1.5;
-              ctx.strokeRect(boxX, boxY, boxW, boxH);
+              const slow = liveMs > 355;
+              drawRoundedRect(ctx, boxX, boxY, boxW, boxH, 28);
+              ctx.fillStyle = slow ? colors.signalDeviationSoft : colors.signalOptimalSoft;
+              ctx.fill();
+              ctx.strokeStyle = slow ? colors.signalDeviation : colors.signalOptimal;
+              ctx.lineWidth = 3;
+              ctx.stroke();
 
-              ctx.fillStyle =
-                liveMs > 355 ? colors.signalDeviation : colors.textPrimary;
-              ctx.font = '600 30px "JetBrains Mono", monospace';
+              ctx.fillStyle = slow ? colors.signalDeviation : colors.signalOptimal;
+              ctx.font = '700 38px "JetBrains Mono", monospace';
               ctx.textAlign = 'center';
               ctx.textBaseline = 'middle';
               ctx.fillText(`${String(liveMs).padStart(4, '0')} ms`, w / 2, boxY + boxH / 2);
             }
           } else if (state === 'FROZEN_FEEDBACK') {
-            ctx.strokeStyle = colors.textPrimary;
-            ctx.lineWidth = 1.5;
-            ctx.strokeRect(boxX, boxY, boxW, boxH);
+            const slow = frozenRtMs > 355;
+            drawRoundedRect(ctx, boxX, boxY, boxW, boxH, 28);
+            ctx.fillStyle = colors.bgCard;
+            ctx.fill();
+            ctx.strokeStyle = slow ? colors.signalCaution : colors.signalOptimal;
+            ctx.lineWidth = 3;
+            ctx.stroke();
 
-            ctx.fillStyle =
-              frozenRtMs > 355 ? colors.signalDeviation : colors.textPrimary;
-            ctx.font = '600 30px "JetBrains Mono", monospace';
+            ctx.fillStyle = slow ? colors.signalCaution : colors.signalOptimal;
+            ctx.font = '700 38px "JetBrains Mono", monospace';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
-            ctx.fillText(`${String(frozenRtMs).padStart(4, '0')} ms`, w / 2, boxY + boxH / 2);
+            ctx.fillText(`${String(frozenRtMs)} ms`, w / 2, boxY + boxH / 2);
 
-            if (nowMs - stateStartMs >= 350) {
+            if (nowMs - stateStartMs >= 380) {
               stimIdx += 1;
               state = 'WAITING_ISI';
               stateStartMs = nowMs;
             }
           } else if (state === 'FALSE_START') {
+            drawRoundedRect(ctx, boxX, boxY, boxW, boxH, 28);
+            ctx.fillStyle = colors.signalDeviationSoft;
+            ctx.fill();
             ctx.strokeStyle = colors.signalDeviation;
-            ctx.lineWidth = 1.5;
-            ctx.strokeRect(boxX, boxY, boxW, boxH);
+            ctx.lineWidth = 3;
+            ctx.stroke();
 
             ctx.fillStyle = colors.signalDeviation;
-            ctx.font = '600 14px "JetBrains Mono", monospace';
+            ctx.font = '800 18px "Plus Jakarta Sans", sans-serif';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
-            ctx.fillText(falseStartText, w / 2, boxY + boxH / 2);
+            ctx.fillText(falseStartText, w / 2, boxY + boxH / 2, boxW - 24);
 
-            if (nowMs - stateStartMs >= 300) {
-              // Restart current ISI cleanly
+            if (nowMs - stateStartMs >= 450) {
               state = 'WAITING_ISI';
               stateStartMs = nowMs;
             }
@@ -217,28 +242,26 @@ export const PvtCanvas: React.FC<PvtCanvasProps> = React.memo(
 
           ctx.textBaseline = 'alphabetic';
 
-          // Bottom Touch Zone
-          const padHeight = 136;
-          const padTop = h - padHeight - 28;
-          ctx.fillStyle = nowMs < tapFlashUntil ? colors.bgElevated : colors.bgPrimary;
-          ctx.fillRect(padX, padTop, w - padX * 2, padHeight);
-          ctx.strokeStyle =
-            nowMs < tapFlashUntil ? colors.textPrimary : colors.borderHairline;
-          ctx.lineWidth = 1;
-          ctx.strokeRect(padX, padTop, w - padX * 2, padHeight);
+          // Bottom Tactile Touch Zone
+          const padHeight = 132;
+          const padTop = h - padHeight - 30;
+          const isFlashing = nowMs < tapFlashUntil;
+          drawRoundedRect(ctx, padX, padTop, w - padX * 2, padHeight, 24);
+          ctx.fillStyle = isFlashing ? colors.signalOptimal : colors.accentPrimary;
+          ctx.fill();
 
-          ctx.fillStyle = colors.textPrimary;
-          ctx.font = '600 13px "JetBrains Mono", monospace';
+          ctx.fillStyle = '#FFFFFF';
+          ctx.font = '800 20px "Plus Jakarta Sans", sans-serif';
           ctx.textAlign = 'center';
           ctx.fillText(touchZoneLabel, w / 2, padTop + padHeight / 2 - 4);
 
-          ctx.fillStyle = colors.textSecondary;
-          ctx.font = '400 11px "Inter", sans-serif';
-          ctx.fillText(touchZoneSub, w / 2, padTop + padHeight / 2 + 16);
+          ctx.fillStyle = 'rgba(255,255,255,0.86)';
+          ctx.font = '600 13.5px "Plus Jakarta Sans", sans-serif';
+          ctx.fillText(touchZoneSub, w / 2, padTop + padHeight / 2 + 20);
         },
         (touchPerfMs) => {
           if (finished) return;
-          tapFlashUntil = touchPerfMs + 85;
+          tapFlashUntil = touchPerfMs + 90;
           const currentIsi = isis[stimIdx] ?? 2200;
 
           if (state === 'WAITING_ISI') {

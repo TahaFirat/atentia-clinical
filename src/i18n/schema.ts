@@ -18,11 +18,19 @@ export interface TranslationSchema {
     deviationTag: string;
     offlineBadge: string;
     interruptedRestartNotice: string;
+    readyStartBtn: string;
   };
   welcome: {
+    badge: string;
     headlineLine1: string;
     headlineLine2: string;
     description: string;
+    card1Title: string;
+    card1Desc: string;
+    card2Title: string;
+    card2Desc: string;
+    card3Title: string;
+    card3Desc: string;
     ageBracketLabel: string;
     specDurationLabel: string;
     specDurationValue: string;
@@ -37,29 +45,43 @@ export interface TranslationSchema {
   posture: {
     stepBadge: string;
     title: string;
+    subtitle: string;
     postureHeading: string;
     postureBody: string;
     intentionBoxLabel: string;
     intentionRuleLead: string;
     intentionRuleDoNotTap: string;
     intentionRuleSealInstruction: string;
+    previewTopRightLabel: string;
+    previewBottomAvoidLabel: string;
     lockedButtonPrefix: string;
     readyButton: string;
   };
   battery: {
     TouchZoneLabel: string;
     TouchZoneSub: string;
+    startGameBtn: string;
+    countdownTitle: string;
     warmupBadge: string;
     warmupTitle: string;
+    warmupBody: string;
     warmupInstruction: string;
     sartBadge: string;
     sartBriefingTitle: string;
     sartBriefingBody: string;
+    sartDoTapLabel: string;
+    sartDoTapDesc: string;
+    sartDontTapLabel: string;
+    sartDontTapDesc: string;
     sartRuleTop: string;
     sartRuleBottom: string;
     pvtBadge: string;
     pvtBriefingTitle: string;
     pvtBriefingBody: string;
+    pvtWaitCardTitle: string;
+    pvtWaitCardDesc: string;
+    pvtTapCardTitle: string;
+    pvtTapCardDesc: string;
     pvtRuleTop: string;
     pvtRuleBottom: string;
     pvtFalseStart: string;
@@ -70,6 +92,14 @@ export interface TranslationSchema {
     activeRuleLabel: string;
     ruleParityTitle: string;
     ruleMagnitudeTitle: string;
+    parityLeftMain: string;
+    parityLeftSub: string;
+    parityRightMain: string;
+    parityRightSub: string;
+    magLeftMain: string;
+    magLeftSub: string;
+    magRightMain: string;
+    magRightSub: string;
     leftButtonTitle: string;
     leftButtonSub: string;
     rightButtonTitle: string;
@@ -91,6 +121,7 @@ export interface TranslationSchema {
     prevButton: string;
     questionCounter: string;
     timeframeLabel: string;
+    helperNote: string;
     options: {
       never: string;
       rarely: string;
@@ -110,6 +141,7 @@ export interface TranslationSchema {
   telemetry: {
     stepBadge: string;
     sectionTitle: string;
+    sectionSubtitle: string;
     tabOcr: string;
     tabManual: string;
     iosGuideTitle: string;
@@ -191,7 +223,15 @@ export interface TranslationSchema {
     agePercentileLabel: string;
     ageSuffix: string;
     statusPrefix: string;
+    statusStrongBadge: string;
+    statusImproveBadge: string;
     bands: {
+      HIGH_INTEGRITY: string;
+      MILD_FRICTION_LOSS: string;
+      SIGNIFICANT_FRAGMENTATION: string;
+      SEVERE_AUTOPILOT_DISPERSION: string;
+    };
+    bandDescriptions: {
       HIGH_INTEGRITY: string;
       MILD_FRICTION_LOSS: string;
       SIGNIFICANT_FRAGMENTATION: string;
@@ -204,6 +244,13 @@ export interface TranslationSchema {
       COGNITIVE_FLEXIBILITY: string;
       INTENTION_WORKING_MEMORY: string;
     };
+    axisDescriptions: {
+      IMPULSE_INHIBITION: string;
+      VIGILANCE_STABILITY: string;
+      COGNITIVE_FLEXIBILITY: string;
+      INTENTION_WORKING_MEMORY: string;
+    };
+    scientificToggleTitle: string;
     paramsSectionTitle: string;
     paramTau: string;
     paramWpr: string;

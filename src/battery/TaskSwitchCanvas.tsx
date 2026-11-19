@@ -1,5 +1,8 @@
 import React, { useEffect, useRef } from 'react';
-import { ChronometryCanvasRunner } from '../engine/ChronometryCanvasRunner';
+import {
+  ChronometryCanvasRunner,
+  drawRoundedRect,
+} from '../engine/ChronometryCanvasRunner';
 import { generateTaskSwitchSequence } from './sequenceGenerators';
 import type { RawTrialRecord } from '../types/battery';
 
@@ -9,6 +12,14 @@ interface TaskSwitchCanvasProps {
   activeRuleLabel: string;
   ruleParityTitle: string;
   ruleMagnitudeTitle: string;
+  parityLeftMain?: string;
+  parityLeftSub?: string;
+  parityRightMain?: string;
+  parityRightSub?: string;
+  magLeftMain?: string;
+  magLeftSub?: string;
+  magRightMain?: string;
+  magRightSub?: string;
   leftButtonTitle: string;
   leftButtonSub: string;
   rightButtonTitle: string;
@@ -17,10 +28,6 @@ interface TaskSwitchCanvasProps {
   onComplete: (trials: RawTrialRecord[], detectedHz: number) => void;
 }
 
-/**
- * Imperative Task-Switching Canvas (25.0s window, 150ms CSI rule cue, 2200ms max RT, 220ms ITI).
- * Zero React re-renders and zero haptics/audio during measurement.
- */
 export const TaskSwitchCanvas: React.FC<TaskSwitchCanvasProps> = React.memo(
   ({
     sessionId,
@@ -28,6 +35,14 @@ export const TaskSwitchCanvas: React.FC<TaskSwitchCanvasProps> = React.memo(
     activeRuleLabel,
     ruleParityTitle,
     ruleMagnitudeTitle,
+    parityLeftMain,
+    parityLeftSub,
+    parityRightMain,
+    parityRightSub,
+    magLeftMain,
+    magLeftSub,
+    magRightMain,
+    magRightSub,
     leftButtonTitle,
     leftButtonSub,
     rightButtonTitle,
@@ -76,23 +91,35 @@ export const TaskSwitchCanvas: React.FC<TaskSwitchCanvasProps> = React.memo(
           ctx.fillStyle = colors.bgPrimary;
           ctx.fillRect(0, 0, w, h);
 
-          // Header & Progress
-          const padX = 24;
-          const topY = 28;
-          ctx.fillStyle = colors.textPrimary;
-          ctx.font = '600 12px "JetBrains Mono", monospace';
+          const padX = 22;
+          const topY = 34;
+
+          ctx.fillStyle = colors.accentPrimary;
+          ctx.font = '700 14px "Plus Jakarta Sans", sans-serif';
           ctx.textAlign = 'left';
           ctx.fillText(badgeLabel, padX, topY);
 
           const remSec = Math.max(0, Math.ceil((25000 - elapsedMs) / 1000));
+          ctx.fillStyle = colors.textPrimary;
+          ctx.font = '700 15px "JetBrains Mono", monospace';
           ctx.textAlign = 'right';
           ctx.fillText(`00:${String(remSec).padStart(2, '0')} s`, w - padX, topY);
 
           const progress = Math.min(1, elapsedMs / 25000);
-          ctx.fillStyle = colors.borderHairline;
-          ctx.fillRect(padX, topY + 12, w - padX * 2, 2);
-          ctx.fillStyle = colors.textPrimary;
-          ctx.fillRect(padX, topY + 12, (w - padX * 2) * progress, 2);
+          drawRoundedRect(ctx, padX, topY + 14, w - padX * 2, 8, 4);
+          ctx.fillStyle = colors.bgElevated;
+          ctx.fill();
+
+          drawRoundedRect(
+            ctx,
+            padX,
+            topY + 14,
+            Math.max(10, (w - padX * 2) * progress),
+            8,
+            4
+          );
+          ctx.fillStyle = colors.accentPrimary;
+          ctx.fill();
 
           if (elapsedMs >= 25000 || trialIdx >= sequence.length) {
             finalizeSwitch(hz);
@@ -102,39 +129,64 @@ export const TaskSwitchCanvas: React.FC<TaskSwitchCanvasProps> = React.memo(
           const currentItem = sequence[trialIdx]!;
           const isParityActive = currentItem.rule === 'PARITY';
 
-          // Rule Indicator Boxes (Upper Cue Zone)
-          const ruleTop = topY + 34;
+          // Rule Indicator Cards (Color-coded Indigo vs Emerald!)
+          const ruleTop = topY + 38;
           ctx.fillStyle = colors.textSecondary;
-          ctx.font = '600 10px "Inter", sans-serif';
+          ctx.font = '800 12px "Plus Jakarta Sans", sans-serif';
           ctx.textAlign = 'left';
           ctx.fillText(activeRuleLabel, padX, ruleTop);
 
-          const drawRuleBox = (
+          const drawRulePill = (
             y: number,
             title: string,
-            isActive: boolean
+            isActive: boolean,
+            activeFill: string,
+            activeSoft: string
           ) => {
-            const boxH = 38;
-            ctx.fillStyle = isActive && phase !== 'ITI_220' ? colors.bgElevated : colors.bgPrimary;
-            ctx.fillRect(padX, y, w - padX * 2, boxH);
-            ctx.strokeStyle =
-              isActive && phase !== 'ITI_220' ? colors.textPrimary : colors.borderHairline;
-            ctx.lineWidth = isActive && phase !== 'ITI_220' ? 1.5 : 1;
-            ctx.strokeRect(padX, y, w - padX * 2, boxH);
+            const boxH = 44;
+            const lit = isActive && phase !== 'ITI_220';
+            drawRoundedRect(ctx, padX, y, w - padX * 2, boxH, 14);
+            ctx.fillStyle = lit ? activeFill : colors.bgCard;
+            ctx.fill();
+            ctx.strokeStyle = lit ? activeFill : colors.borderHairline;
+            ctx.lineWidth = lit ? 2 : 1;
+            ctx.stroke();
 
-            ctx.fillStyle =
-              isActive && phase !== 'ITI_220' ? colors.textPrimary : colors.textSecondary;
-            ctx.font = `${isActive ? '600' : '400'} 12px "Inter", sans-serif`;
+            ctx.fillStyle = lit ? '#FFFFFF' : colors.textSecondary;
+            ctx.font = `${lit ? '800' : '600'} 15px "Plus Jakarta Sans", sans-serif`;
             ctx.textAlign = 'left';
-            const dot = isActive && phase !== 'ITI_220' ? '●  ' : '○  ';
-            ctx.fillText(`${dot}${title}`, padX + 12, y + 23, w - padX * 2 - 24);
+            const dot = lit ? '●  ' : '○  ';
+            ctx.fillText(`${dot}${title}`, padX + 16, y + 27, w - padX * 2 - 32);
+
+            if (activeSoft && !lit) {
+              // keep reference tidy
+            }
           };
 
-          drawRuleBox(ruleTop + 10, ruleParityTitle, isParityActive);
-          drawRuleBox(ruleTop + 54, ruleMagnitudeTitle, !isParityActive);
+          drawRulePill(
+            ruleTop + 10,
+            ruleParityTitle,
+            isParityActive,
+            colors.accentPrimary,
+            colors.accentSoft
+          );
+          drawRulePill(
+            ruleTop + 62,
+            ruleMagnitudeTitle,
+            !isParityActive,
+            colors.signalOptimal,
+            colors.signalOptimalSoft
+          );
 
-          // Phase Machine
-          const centerY = h * 0.52;
+          // Center Stimulus Card
+          const centerY = h * 0.54;
+          drawRoundedRect(ctx, w / 2 - 96, centerY - 92, 192, 184, 34);
+          ctx.fillStyle = colors.bgCard;
+          ctx.fill();
+          ctx.strokeStyle = isParityActive ? colors.accentPrimary : colors.signalOptimal;
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+
           if (phase === 'CUE_150') {
             if (nowMs - phaseStartMs >= 150) {
               phase = 'STIMULUS';
@@ -145,7 +197,7 @@ export const TaskSwitchCanvas: React.FC<TaskSwitchCanvasProps> = React.memo(
 
           if (phase === 'STIMULUS') {
             ctx.fillStyle = colors.textPrimary;
-            ctx.font = '600 76px "JetBrains Mono", monospace';
+            ctx.font = '700 84px "JetBrains Mono", monospace';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
             ctx.fillText(currentItem.digit, w / 2, centerY);
@@ -187,49 +239,80 @@ export const TaskSwitchCanvas: React.FC<TaskSwitchCanvasProps> = React.memo(
             }
           }
 
-          // Bivalent Bottom Touch Pads (Left 48%, Right 48%, Height 88px)
-          const gap = 12;
+          // Dynamic Clear Bottom Left / Right Choice Buttons!
+          const gap = 14;
           const btnW = (w - padX * 2 - gap) / 2;
-          const btnH = 88;
+          const btnH = 112;
           const btnTop = h - btnH - 28;
           const leftX = padX;
           const rightX = padX + btnW + gap;
 
+          const activeColor = isParityActive ? colors.accentPrimary : colors.signalOptimal;
+          const dynLeftMain = isParityActive
+            ? (parityLeftMain ?? leftButtonTitle)
+            : (magLeftMain ?? leftButtonTitle);
+          const dynLeftSub = isParityActive
+            ? (parityLeftSub ?? leftButtonSub)
+            : (magLeftSub ?? leftButtonSub);
+          const dynRightMain = isParityActive
+            ? (parityRightMain ?? rightButtonTitle)
+            : (magRightMain ?? rightButtonTitle);
+          const dynRightSub = isParityActive
+            ? (parityRightSub ?? rightButtonSub)
+            : (magRightSub ?? rightButtonSub);
+
           const drawChoicePad = (
             x: number,
-            title: string,
-            sub: string,
+            sideTag: string,
+            mainLabel: string,
+            subLabel: string,
             flashing: boolean
           ) => {
-            ctx.fillStyle = flashing ? colors.bgElevated : colors.bgPrimary;
-            ctx.fillRect(x, btnTop, btnW, btnH);
-            ctx.strokeStyle = flashing ? colors.textPrimary : colors.borderHairline;
-            ctx.lineWidth = 1;
-            ctx.strokeRect(x, btnTop, btnW, btnH);
+            drawRoundedRect(ctx, x, btnTop, btnW, btnH, 22);
+            ctx.fillStyle = flashing ? activeColor : colors.bgCard;
+            ctx.fill();
+            ctx.strokeStyle = activeColor;
+            ctx.lineWidth = 2.5;
+            ctx.stroke();
 
-            ctx.fillStyle = colors.textPrimary;
-            ctx.font = '600 14px "JetBrains Mono", monospace';
+            ctx.fillStyle = flashing ? 'rgba(255,255,255,0.85)' : colors.textSecondary;
+            ctx.font = '700 12px "Plus Jakarta Sans", sans-serif';
             ctx.textAlign = 'center';
-            ctx.fillText(title, x + btnW / 2, btnTop + 36);
+            ctx.fillText(sideTag, x + btnW / 2, btnTop + 28);
 
-            ctx.fillStyle = colors.textSecondary;
-            ctx.font = '500 12px "JetBrains Mono", monospace';
-            ctx.fillText(sub, x + btnW / 2, btnTop + 58);
+            ctx.fillStyle = flashing ? '#FFFFFF' : colors.textPrimary;
+            ctx.font = '800 18px "Plus Jakarta Sans", sans-serif';
+            ctx.fillText(mainLabel, x + btnW / 2, btnTop + 58, btnW - 16);
+
+            ctx.fillStyle = flashing ? '#FFFFFF' : activeColor;
+            ctx.font = '700 13.5px "JetBrains Mono", monospace';
+            ctx.fillText(subLabel, x + btnW / 2, btnTop + 84, btnW - 16);
           };
 
-          drawChoicePad(leftX, leftButtonTitle, leftButtonSub, nowMs < leftFlashUntil);
-          drawChoicePad(rightX, rightButtonTitle, rightButtonSub, nowMs < rightFlashUntil);
+          drawChoicePad(
+            leftX,
+            `← ${leftButtonTitle}`,
+            dynLeftMain,
+            dynLeftSub,
+            nowMs < leftFlashUntil
+          );
+          drawChoicePad(
+            rightX,
+            `${rightButtonTitle} →`,
+            dynRightMain,
+            dynRightSub,
+            nowMs < rightFlashUntil
+          );
         },
         (touchPerfMs, logicalX, logicalY, width, height) => {
           if (finished || phase !== 'STIMULUS' || !onsetCapturedForTrial) return;
-          // Accept taps in lower half of screen split left/right for thumb ergonomics
           if (logicalY < height * 0.45) return;
 
           const chosenSide: 'LEFT' | 'RIGHT' = logicalX < width / 2 ? 'LEFT' : 'RIGHT';
           if (chosenSide === 'LEFT') {
-            leftFlashUntil = touchPerfMs + 90;
+            leftFlashUntil = touchPerfMs + 95;
           } else {
-            rightFlashUntil = touchPerfMs + 90;
+            rightFlashUntil = touchPerfMs + 95;
           }
 
           const currentItem = sequence[trialIdx]!;
@@ -272,6 +355,14 @@ export const TaskSwitchCanvas: React.FC<TaskSwitchCanvasProps> = React.memo(
       activeRuleLabel,
       ruleParityTitle,
       ruleMagnitudeTitle,
+      parityLeftMain,
+      parityLeftSub,
+      parityRightMain,
+      parityRightSub,
+      magLeftMain,
+      magLeftSub,
+      magRightMain,
+      magRightSub,
       leftButtonTitle,
       leftButtonSub,
       rightButtonTitle,

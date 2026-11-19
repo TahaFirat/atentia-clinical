@@ -1,5 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ChronometryCanvasRunner } from '../engine/ChronometryCanvasRunner';
+import { ArrowRight, CheckCircle2, ShieldAlert, X } from 'lucide-react';
+import {
+  ChronometryCanvasRunner,
+  drawRoundedRect,
+} from '../engine/ChronometryCanvasRunner';
 import { computeMedian } from '../engine/math/exGaussian';
 import {
   setChronometryHapticsLock,
@@ -96,14 +100,15 @@ export const AntiSaccadePlayer: React.FC<AntiSaccadePlayerProps> = ({
         ctx.fillStyle = colors.bgPrimary;
         ctx.fillRect(0, 0, w, h);
 
-        // Header
-        const padX = 24;
-        const topY = 28;
-        ctx.fillStyle = colors.textPrimary;
-        ctx.font = '600 12px "JetBrains Mono", monospace';
+        const padX = 22;
+        const topY = 34;
+        ctx.fillStyle = colors.accentPrimary;
+        ctx.font = '700 14px "Plus Jakarta Sans", sans-serif';
         ctx.textAlign = 'left';
-        ctx.fillText('ANTI-SACCADE · FEF INHIBITION', padX, topY);
+        ctx.fillText(t.protocol.exercises.ANTI_SACCADE.title, padX, topY);
 
+        ctx.fillStyle = colors.textPrimary;
+        ctx.font = '700 15px "JetBrains Mono", monospace';
         ctx.textAlign = 'right';
         ctx.fillText(
           `${Math.min(targetTrials, idx + 1)} / ${targetTrials}`,
@@ -112,10 +117,19 @@ export const AntiSaccadePlayer: React.FC<AntiSaccadePlayerProps> = ({
         );
 
         const progress = Math.min(1, idx / Math.max(1, targetTrials));
-        ctx.fillStyle = colors.borderHairline;
-        ctx.fillRect(padX, topY + 12, w - padX * 2, 2);
-        ctx.fillStyle = colors.textPrimary;
-        ctx.fillRect(padX, topY + 12, (w - padX * 2) * progress, 2);
+        drawRoundedRect(ctx, padX, topY + 14, w - padX * 2, 8, 4);
+        ctx.fillStyle = colors.bgElevated;
+        ctx.fill();
+        drawRoundedRect(
+          ctx,
+          padX,
+          topY + 14,
+          Math.max(10, (w - padX * 2) * progress),
+          8,
+          4
+        );
+        ctx.fillStyle = colors.accentPrimary;
+        ctx.fill();
 
         if (idx >= trials.length) {
           completeSession(nowMs);
@@ -124,21 +138,21 @@ export const AntiSaccadePlayer: React.FC<AntiSaccadePlayerProps> = ({
 
         const spec = trials[idx]!;
         const centerY = h * 0.44;
-        const leftEdgeX = w * 0.14;
-        const rightEdgeX = w * 0.86;
+        const leftEdgeX = w * 0.16;
+        const rightEdgeX = w * 0.84;
         const distractorX = spec.distractorSide === 'LEFT' ? leftEdgeX : rightEdgeX;
         const targetX = spec.distractorSide === 'LEFT' ? rightEdgeX : leftEdgeX;
 
         const dt = nowMs - phaseStartMs;
 
         if (phase === 'FIXATION') {
-          ctx.strokeStyle = colors.textPrimary;
-          ctx.lineWidth = 1.75;
+          ctx.strokeStyle = colors.accentPrimary;
+          ctx.lineWidth = 2.5;
           ctx.beginPath();
-          ctx.moveTo(w / 2 - 12, centerY);
-          ctx.lineTo(w / 2 + 12, centerY);
-          ctx.moveTo(w / 2, centerY - 12);
-          ctx.lineTo(w / 2, centerY + 12);
+          ctx.moveTo(w / 2 - 14, centerY);
+          ctx.lineTo(w / 2 + 14, centerY);
+          ctx.moveTo(w / 2, centerY - 14);
+          ctx.lineTo(w / 2, centerY + 14);
           ctx.stroke();
 
           if (dt >= spec.fixationMs) {
@@ -146,15 +160,17 @@ export const AntiSaccadePlayer: React.FC<AntiSaccadePlayerProps> = ({
             phaseStartMs = nowMs;
           }
         } else if (phase === 'GAP_200') {
-          // 200ms completely blank gap (Munoz & Everling, 2004 gap effect)
           if (dt >= 200) {
             phase = 'DISTRACTOR_120';
             phaseStartMs = nowMs;
           }
         } else if (phase === 'DISTRACTOR_120') {
+          drawRoundedRect(ctx, distractorX - 28, centerY - 28, 56, 56, 14);
+          ctx.fillStyle = colors.signalDeviationSoft;
+          ctx.fill();
           ctx.strokeStyle = colors.signalDeviation;
-          ctx.lineWidth = 3;
-          ctx.strokeRect(distractorX - 24, centerY - 24, 48, 48);
+          ctx.lineWidth = 3.5;
+          ctx.stroke();
 
           if (dt >= 120) {
             phase = 'ARROW_150';
@@ -163,48 +179,59 @@ export const AntiSaccadePlayer: React.FC<AntiSaccadePlayerProps> = ({
           }
         } else if (phase === 'ARROW_150') {
           ctx.fillStyle = colors.textPrimary;
-          ctx.font = '600 28px "JetBrains Mono", monospace';
+          ctx.font = '800 34px "JetBrains Mono", monospace';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillText(spec.arrowDir === 'UP' ? '↑' : '↓', targetX, centerY);
           ctx.textBaseline = 'alphabetic';
 
-          if (dt >= 150) {
+          if (dt >= 170) {
             phase = 'RESPONSE';
             phaseStartMs = nowMs;
           }
         } else if (phase === 'RESPONSE') {
-          // Mask at target position
+          drawRoundedRect(ctx, targetX - 24, centerY - 24, 48, 48, 12);
+          ctx.fillStyle = colors.bgCard;
+          ctx.fill();
           ctx.strokeStyle = colors.borderHairline;
-          ctx.lineWidth = 1.5;
-          ctx.strokeRect(targetX - 22, centerY - 22, 44, 44);
+          ctx.lineWidth = 2;
+          ctx.stroke();
+
           ctx.fillStyle = colors.textSecondary;
-          ctx.font = '500 18px "JetBrains Mono", monospace';
+          ctx.font = '700 18px "JetBrains Mono", monospace';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
-          ctx.fillText('#', targetX, centerY);
+          ctx.fillText('?', targetX, centerY);
           ctx.textBaseline = 'alphabetic';
 
-          ctx.fillStyle = colors.textSecondary;
-          ctx.font = '600 11px "Inter", sans-serif';
-          ctx.fillText(t.protocol.exercises.ANTI_SACCADE.chooseArrowPrompt, w / 2, h - 148);
+          ctx.fillStyle = colors.textPrimary;
+          ctx.font = '700 15px "Plus Jakarta Sans", sans-serif';
+          ctx.fillText(t.protocol.exercises.ANTI_SACCADE.chooseArrowPrompt, w / 2, h - 156);
 
-          // Response buttons [ ↑ ] and [ ↓ ]
           const gap = 14;
           const btnW = (w - padX * 2 - gap) / 2;
-          const btnH = 86;
+          const btnH = 100;
           const btnY = h - btnH - 32;
 
-          ctx.strokeStyle = colors.textPrimary;
-          ctx.lineWidth = 1.25;
-          ctx.strokeRect(padX, btnY, btnW, btnH);
-          ctx.strokeRect(padX + btnW + gap, btnY, btnW, btnH);
+          drawRoundedRect(ctx, padX, btnY, btnW, btnH, 22);
+          ctx.fillStyle = colors.bgCard;
+          ctx.fill();
+          ctx.strokeStyle = colors.accentPrimary;
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
 
-          ctx.fillStyle = colors.textPrimary;
-          ctx.font = '600 28px "JetBrains Mono", monospace';
+          drawRoundedRect(ctx, padX + btnW + gap, btnY, btnW, btnH, 22);
+          ctx.fillStyle = colors.bgCard;
+          ctx.fill();
+          ctx.strokeStyle = colors.accentPrimary;
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+
+          ctx.fillStyle = colors.accentPrimary;
+          ctx.font = '800 34px "JetBrains Mono", monospace';
           ctx.textAlign = 'center';
-          ctx.fillText('↑', padX + btnW / 2, btnY + 52);
-          ctx.fillText('↓', padX + btnW + gap + btnW / 2, btnY + 52);
+          ctx.fillText('↑', padX + btnW / 2, btnY + 62);
+          ctx.fillText('↓', padX + btnW + gap + btnW / 2, btnY + 62);
 
           if (dt >= 2500) {
             idx += 1;
@@ -217,7 +244,6 @@ export const AntiSaccadePlayer: React.FC<AntiSaccadePlayerProps> = ({
         if (finished || idx >= trials.length) return;
         const spec = trials[idx]!;
 
-        // Detect prosaccade reflexive tap on distractor edge
         if (
           (phase === 'DISTRACTOR_120' || phase === 'ARROW_150') &&
           logicalY < height * 0.65
@@ -235,7 +261,7 @@ export const AntiSaccadePlayer: React.FC<AntiSaccadePlayerProps> = ({
           }
         }
 
-        if (phase === 'RESPONSE' && logicalY >= height - 135) {
+        if (phase === 'RESPONSE' && logicalY >= height - 145) {
           const picked: 'UP' | 'DOWN' = logicalX < width / 2 ? 'UP' : 'DOWN';
           if (picked === spec.arrowDir) {
             correctCount += 1;
@@ -256,46 +282,45 @@ export const AntiSaccadePlayer: React.FC<AntiSaccadePlayerProps> = ({
 
   if (stage === 'BRIEFING') {
     return (
-      <div className="safe-screen flex flex-col justify-between bg-surface text-ink">
+      <div className="safe-screen mx-auto flex max-w-lg flex-col justify-between bg-surface text-ink">
         <div>
-          <div className="flex items-center justify-between border-b border-hairline pb-3">
-            <span className="clinical-metric text-xs uppercase tracking-wider text-muted">
-              {t.protocol.exercises.ANTI_SACCADE.title}
+          <div className="flex items-center justify-between pb-3">
+            <span className="rounded-full bg-accentSoft px-3.5 py-1.5 text-xs font-bold text-accent">
+              {targetTrials} {t.common.trialsUnit}
             </span>
             <button
               type="button"
               onClick={onCancel}
-              className="clinical-metric text-xs uppercase text-muted hover:text-ink"
+              className="inline-flex items-center gap-1 rounded-xl border border-hairline bg-card px-3 py-1.5 text-xs font-bold text-ink"
             >
-              {t.common.close}
+              <X className="h-4 w-4" />
+              <span>{t.common.close}</span>
             </button>
           </div>
 
-          <h1 className="mt-6 text-xl font-semibold tracking-tight">
-            {t.protocol.exercises.ANTI_SACCADE.title}
-          </h1>
-          <p className="mt-1 text-xs text-muted">
-            {t.protocol.exercises.ANTI_SACCADE.subtitle}
-          </p>
-
-          <div className="mt-6 border border-hairline bg-elevated p-4 text-sm leading-relaxed">
-            {t.protocol.exercises.ANTI_SACCADE.instruction}
-          </div>
-
-          <div className="mt-4 flex items-center justify-between border border-hairline px-4 py-3 text-xs">
-            <span className="text-muted">{t.welcome.specDurationLabel}</span>
-            <span className="clinical-metric font-semibold">
-              {targetTrials} {t.common.trialsUnit}
-            </span>
+          <div className="app-card mt-4 p-6 text-center">
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-accentSoft text-accent">
+              <ShieldAlert className="h-8 w-8" />
+            </div>
+            <h1 className="mt-4 text-[23px] font-extrabold tracking-tight text-ink">
+              {t.protocol.exercises.ANTI_SACCADE.title}
+            </h1>
+            <p className="mt-1.5 text-[14px] font-semibold text-muted">
+              {t.protocol.exercises.ANTI_SACCADE.subtitle}
+            </p>
+            <div className="mt-5 rounded-2xl bg-surface p-4 text-left text-[15px] font-semibold leading-relaxed text-ink">
+              {t.protocol.exercises.ANTI_SACCADE.instruction}
+            </div>
           </div>
         </div>
 
         <button
           type="button"
           onClick={() => setStage('ACTIVE')}
-          className="w-full bg-actionFill py-4 text-sm font-semibold uppercase tracking-wider text-actionText"
+          className="primary-cta flex w-full items-center justify-center gap-2 py-4 text-[16px] font-extrabold"
         >
-          {t.protocol.startExerciseBtn} →
+          <span>{t.common.readyStartBtn}</span>
+          <ArrowRight className="h-5 w-5" />
         </button>
       </div>
     );
@@ -308,28 +333,30 @@ export const AntiSaccadePlayer: React.FC<AntiSaccadePlayerProps> = ({
   const acc = summary?.accuracyPercent ?? 0;
 
   return (
-    <div className="safe-screen flex flex-col justify-between bg-surface text-ink">
-      <div>
-        <div className="border-b border-hairline pb-3">
-          <span className="clinical-metric text-xs uppercase tracking-wider text-muted">
+    <div className="safe-screen mx-auto flex max-w-lg flex-col justify-between bg-surface text-ink">
+      <div className="my-auto">
+        <div className="app-card p-6 text-center">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-optimalSoft text-optimal">
+            <CheckCircle2 className="h-8 w-8" />
+          </div>
+          <div className="mt-3 text-[15px] font-extrabold text-optimal">
             {t.protocol.exercises.finishSummaryTitle}
-          </span>
-        </div>
-
-        <div className="mt-6 border border-hairline bg-elevated p-5">
-          <div className="clinical-metric text-4xl font-semibold">{acc}%</div>
-          <div className="mt-4 space-y-2 border-t border-hairline pt-4 text-xs">
+          </div>
+          <div className="clinical-metric mt-2 text-[48px] font-extrabold text-ink">
+            %{acc}
+          </div>
+          <div className="mt-5 space-y-2.5 border-t border-hairline pt-4 text-[14px]">
             <div className="flex justify-between">
-              <span className="text-muted">
+              <span className="font-semibold text-muted">
                 {t.protocol.exercises.ANTI_SACCADE.metricAccuracy}
               </span>
-              <span className="clinical-metric font-semibold">{acc}%</span>
+              <span className="clinical-metric font-extrabold text-ink">%{acc}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-muted">
+              <span className="font-semibold text-muted">
                 {t.protocol.exercises.ANTI_SACCADE.metricReflexErrors}
               </span>
-              <span className="clinical-metric font-semibold">
+              <span className="clinical-metric font-extrabold text-ink">
                 {summary?.reflexiveErrors ?? 0}
               </span>
             </div>
@@ -354,9 +381,10 @@ export const AntiSaccadePlayer: React.FC<AntiSaccadePlayerProps> = ({
             completedAtEpochMs: Date.now(),
           });
         }}
-        className="w-full bg-actionFill py-4 text-sm font-semibold uppercase tracking-wider text-actionText"
+        className="primary-cta flex w-full items-center justify-center gap-2 py-4 text-[16px] font-extrabold"
       >
-        {t.protocol.exercises.saveAndReturnBtn} →
+        <span>{t.protocol.exercises.saveAndReturnBtn}</span>
+        <ArrowRight className="h-5 w-5" />
       </button>
     </div>
   );

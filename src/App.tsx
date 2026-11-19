@@ -362,6 +362,14 @@ const AppShell: React.FC = () => {
           activeRuleLabel={t.battery.activeRuleLabel}
           ruleParityTitle={t.battery.ruleParityTitle}
           ruleMagnitudeTitle={t.battery.ruleMagnitudeTitle}
+          parityLeftMain={t.battery.parityLeftMain}
+          parityLeftSub={t.battery.parityLeftSub}
+          parityRightMain={t.battery.parityRightMain}
+          parityRightSub={t.battery.parityRightSub}
+          magLeftMain={t.battery.magLeftMain}
+          magLeftSub={t.battery.magLeftSub}
+          magRightMain={t.battery.magRightMain}
+          magRightSub={t.battery.magRightSub}
           leftButtonTitle={t.battery.leftButtonTitle}
           leftButtonSub={t.battery.leftButtonSub}
           rightButtonTitle={t.battery.rightButtonTitle}

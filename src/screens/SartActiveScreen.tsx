@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { App as CapApp } from '@capacitor/app';
+import { ArrowRight, CheckCircle2, Hand, XOctagon } from 'lucide-react';
 import { WarmupCanvas, SartCanvas } from '../battery/SartCanvas';
 import { useI18n } from '../i18n/I18nProvider';
 import {
@@ -22,9 +23,14 @@ export const SartActiveScreen: React.FC<SartActiveScreenProps> = ({
   onCompleteSart,
 }) => {
   const { t } = useI18n();
-  const [phase, setPhase] = useState<'WARMUP_4S' | 'BRIEFING_2500MS' | 'RUNNING_25S'>(
-    'WARMUP_4S'
-  );
+  const [phase, setPhase] = useState<
+    | 'WARMUP_INTRO'
+    | 'WARMUP_4S'
+    | 'SART_INTRO'
+    | 'COUNTDOWN_321'
+    | 'RUNNING_25S'
+  >('WARMUP_INTRO');
+  const [countdownNum, setCountdownNum] = useState<number>(3);
   const [warmupTrials, setWarmupTrials] = useState<RawTrialRecord[]>([]);
   const [detectedHz, setDetectedHz] = useState<number>(60);
   const [restartNotice, setRestartNotice] = useState<boolean>(false);
@@ -36,21 +42,30 @@ export const SartActiveScreen: React.FC<SartActiveScreenProps> = ({
       setChronometryHapticsLock(true);
     } else {
       setChronometryHapticsLock(false);
-      void triggerLightClinicalHaptic();
+      if (phase === 'SART_INTRO') {
+        void triggerLightClinicalHaptic();
+      }
     }
     return () => {
       setChronometryHapticsLock(false);
     };
   }, [phase]);
 
-  // 2.5-second briefing transition timer
+  // Smooth 3-2-1 countdown ONLY after user explicitly taps Start
   useEffect(() => {
-    if (phase !== 'BRIEFING_2500MS') return;
-    const timer = window.setTimeout(() => {
+    if (phase !== 'COUNTDOWN_321') return;
+    setCountdownNum(3);
+    const t1 = window.setTimeout(() => setCountdownNum(2), 550);
+    const t2 = window.setTimeout(() => setCountdownNum(1), 1100);
+    const t3 = window.setTimeout(() => {
       setRestartNotice(false);
       setPhase('RUNNING_25S');
-    }, 2500);
-    return () => window.clearTimeout(timer);
+    }, 1650);
+    return () => {
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+      window.clearTimeout(t3);
+    };
   }, [phase, runInstanceKey]);
 
   // Background interruption protection (@capacitor/app)
@@ -62,7 +77,7 @@ export const SartActiveScreen: React.FC<SartActiveScreenProps> = ({
       if (!isActive) {
         setRestartNotice(true);
         setRunInstanceKey((prev) => prev + 1);
-        setPhase('BRIEFING_2500MS');
+        setPhase('SART_INTRO');
       }
     }).then((h) => {
       listenerHandle = h;
@@ -72,7 +87,7 @@ export const SartActiveScreen: React.FC<SartActiveScreenProps> = ({
       if (document.visibilityState === 'hidden') {
         setRestartNotice(true);
         setRunInstanceKey((prev) => prev + 1);
-        setPhase('BRIEFING_2500MS');
+        setPhase('SART_INTRO');
       }
     };
     document.addEventListener('visibilitychange', onVisibility);
@@ -85,6 +100,47 @@ export const SartActiveScreen: React.FC<SartActiveScreenProps> = ({
     };
   }, [phase]);
 
+  if (phase === 'WARMUP_INTRO') {
+    return (
+      <div className="safe-screen mx-auto flex max-w-lg flex-col justify-between bg-surface text-ink">
+        <header className="flex items-center justify-between">
+          <span className="rounded-full bg-accentSoft px-3.5 py-1.5 text-xs font-bold text-accent">
+            {t.battery.warmupBadge}
+          </span>
+        </header>
+
+        <main className="my-auto space-y-5 py-4">
+          <div className="app-card p-6 text-center">
+            <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-accentSoft">
+              <div className="h-10 w-10 rounded-full bg-accent shadow-md" />
+            </div>
+            <h1 className="mt-5 text-[23px] font-extrabold leading-tight text-ink">
+              {t.battery.warmupTitle}
+            </h1>
+            <p className="mt-2.5 text-[15px] font-medium leading-relaxed text-muted">
+              {t.battery.warmupBody}
+            </p>
+            <div className="mt-4 inline-flex items-center gap-2 rounded-2xl bg-optimalSoft px-4 py-2.5 text-[14px] font-bold text-optimal">
+              <Hand className="h-4 w-4" />
+              <span>{t.battery.warmupInstruction}</span>
+            </div>
+          </div>
+        </main>
+
+        <footer>
+          <button
+            type="button"
+            onClick={() => setPhase('WARMUP_4S')}
+            className="primary-cta flex w-full items-center justify-center gap-2 py-4 text-[16px] font-extrabold"
+          >
+            <span>{t.common.readyStartBtn}</span>
+            <ArrowRight className="h-5 w-5" />
+          </button>
+        </footer>
+      </div>
+    );
+  }
+
   if (phase === 'WARMUP_4S') {
     return (
       <WarmupCanvas
@@ -95,31 +151,105 @@ export const SartActiveScreen: React.FC<SartActiveScreenProps> = ({
         onComplete={(wTrials, hz) => {
           setWarmupTrials(wTrials);
           setDetectedHz(hz);
-          setPhase('BRIEFING_2500MS');
+          setPhase('SART_INTRO');
         }}
       />
     );
   }
 
-  if (phase === 'BRIEFING_2500MS') {
+  if (phase === 'SART_INTRO') {
     return (
-      <div className="safe-screen mx-auto flex max-w-lg flex-col justify-center bg-surface text-ink">
-        <div className="border border-hairline bg-elevated p-6">
-          <div className="clinical-metric text-xs font-semibold uppercase tracking-wider text-muted">
+      <div className="safe-screen mx-auto flex max-w-lg flex-col justify-between bg-surface text-ink">
+        <header className="flex items-center justify-between">
+          <span className="rounded-full bg-accentSoft px-3.5 py-1.5 text-xs font-bold text-accent">
             {t.battery.sartBadge}
-          </div>
-          <h2 className="mt-2 text-lg font-semibold">{t.battery.sartBriefingTitle}</h2>
-          <p className="mt-3 text-sm leading-relaxed text-ink">
-            {t.battery.sartBriefingBody}
-          </p>
-          {restartNotice && (
-            <p className="mt-3 border-t border-hairline pt-2 text-xs text-deviation">
-              {t.common.interruptedRestartNotice}
+          </span>
+          <span className="clinical-metric text-xs font-bold text-muted">
+            {detectedHz}Hz
+          </span>
+        </header>
+
+        <main className="my-auto space-y-4 py-3">
+          <div>
+            <h1 className="text-[24px] font-extrabold leading-tight text-ink">
+              {t.battery.sartBriefingTitle}
+            </h1>
+            <p className="mt-1.5 text-[15px] font-medium leading-relaxed text-muted">
+              {t.battery.sartBriefingBody}
             </p>
-          )}
-          <div className="clinical-metric mt-5 text-xs text-muted">
-            {t.battery.startingIn} 2.5s · {detectedHz}Hz
           </div>
+
+          {/* Visual DO TAP vs DO NOT TAP Cards */}
+          <div className="grid grid-cols-1 gap-3">
+            <div className="rounded-3xl border-2 border-optimal bg-optimalSoft p-5">
+              <div className="flex items-center justify-between">
+                <span className="inline-flex items-center gap-2 text-[15px] font-extrabold text-optimal">
+                  <CheckCircle2 className="h-5 w-5" />
+                  {t.battery.sartDoTapLabel}
+                </span>
+              </div>
+              <div className="clinical-metric mt-3 flex items-center justify-center gap-2.5 rounded-2xl bg-card py-3 text-[22px] font-extrabold text-ink shadow-sm">
+                <span>1</span>
+                <span className="text-muted">·</span>
+                <span>2</span>
+                <span className="text-muted">·</span>
+                <span>4</span>
+                <span className="text-muted">·</span>
+                <span>7</span>
+                <span className="text-muted">·</span>
+                <span>9</span>
+              </div>
+              <div className="mt-2.5 text-center text-[14.5px] font-extrabold text-optimal">
+                {t.battery.sartDoTapDesc}
+              </div>
+            </div>
+
+            <div className="rounded-3xl border-2 border-deviation bg-deviationSoft p-5">
+              <div className="flex items-center justify-between">
+                <span className="inline-flex items-center gap-2 text-[15px] font-extrabold text-deviation">
+                  <XOctagon className="h-5 w-5" />
+                  {t.battery.sartDontTapLabel}
+                </span>
+              </div>
+              <div className="clinical-metric mt-3 flex items-center justify-center rounded-2xl bg-card py-3 text-[32px] font-extrabold text-deviation shadow-sm">
+                3
+              </div>
+              <div className="mt-2.5 text-center text-[14.5px] font-extrabold text-deviation">
+                {t.battery.sartDontTapDesc}
+              </div>
+            </div>
+          </div>
+
+          {restartNotice && (
+            <div className="rounded-2xl border border-caution bg-cautionSoft p-3.5 text-[13.5px] font-bold text-caution">
+              {t.common.interruptedRestartNotice}
+            </div>
+          )}
+        </main>
+
+        <footer>
+          <button
+            type="button"
+            onClick={() => setPhase('COUNTDOWN_321')}
+            className="primary-cta flex w-full items-center justify-center gap-2 py-4 text-[16px] font-extrabold"
+          >
+            <span>{t.battery.startGameBtn}</span>
+            <ArrowRight className="h-5 w-5" />
+          </button>
+        </footer>
+      </div>
+    );
+  }
+
+  if (phase === 'COUNTDOWN_321') {
+    return (
+      <div className="safe-screen flex flex-col items-center justify-center bg-surface text-ink">
+        <div className="text-[15px] font-bold text-muted">{t.battery.countdownTitle}</div>
+        <div className="clinical-metric mt-4 flex h-28 w-28 items-center justify-center rounded-full bg-accent text-[54px] font-extrabold text-white shadow-cta">
+          {countdownNum}
+        </div>
+        <div className="mt-5 text-[15px] font-extrabold text-deviation">
+          {t.battery.sartRuleBottom}
         </div>
       </div>
     );

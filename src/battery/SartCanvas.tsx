@@ -1,5 +1,8 @@
 import React, { useEffect, useRef } from 'react';
-import { ChronometryCanvasRunner } from '../engine/ChronometryCanvasRunner';
+import {
+  ChronometryCanvasRunner,
+  drawRoundedRect,
+} from '../engine/ChronometryCanvasRunner';
 import { generateSartSequence, generateWarmupIsisMs } from './sequenceGenerators';
 import type { RawTrialRecord } from '../types/battery';
 
@@ -44,32 +47,52 @@ export const WarmupCanvas: React.FC<WarmupCanvasProps> = React.memo(
           ctx.fillStyle = colors.bgPrimary;
           ctx.fillRect(0, 0, w, h);
 
-          // Top clinical bar
-          const padX = 24;
-          const topY = 28;
-          ctx.fillStyle = colors.textPrimary;
-          ctx.font = '600 12px "JetBrains Mono", monospace';
+          const padX = 22;
+          const topY = 34;
+
+          // Header badge & timer
+          ctx.fillStyle = colors.accentPrimary;
+          ctx.font = '700 14px "Plus Jakarta Sans", sans-serif';
           ctx.textAlign = 'left';
           ctx.fillText(badgeLabel, padX, topY);
 
           const remainingSec = Math.max(0, (4000 - totalElapsed) / 1000).toFixed(1);
+          ctx.fillStyle = colors.textPrimary;
+          ctx.font = '700 14px "JetBrains Mono", monospace';
           ctx.textAlign = 'right';
           ctx.fillText(`${remainingSec}s · ${hz}Hz`, w - padX, topY);
 
-          // Progress bar
+          // Rounded Progress Bar
           const progress = Math.min(1, totalElapsed / 4000);
-          ctx.fillStyle = colors.borderHairline;
-          ctx.fillRect(padX, topY + 12, w - padX * 2, 2);
+          drawRoundedRect(ctx, padX, topY + 14, w - padX * 2, 8, 4);
+          ctx.fillStyle = colors.bgElevated;
+          ctx.fill();
+
+          drawRoundedRect(
+            ctx,
+            padX,
+            topY + 14,
+            Math.max(10, (w - padX * 2) * progress),
+            8,
+            4
+          );
+          ctx.fillStyle = colors.accentPrimary;
+          ctx.fill();
+
+          // Instruction Pill
           ctx.fillStyle = colors.textPrimary;
-          ctx.fillRect(padX, topY + 12, (w - padX * 2) * progress, 2);
-
-          // Instruction
-          ctx.fillStyle = colors.textSecondary;
-          ctx.font = '500 13px "Inter", sans-serif';
+          ctx.font = '700 15px "Plus Jakarta Sans", sans-serif';
           ctx.textAlign = 'center';
-          ctx.fillText(instructionText, w / 2, topY + 50, w - 48);
+          ctx.fillText(instructionText, w / 2, topY + 56, w - 44);
 
-          // State transitions
+          const centerY = h * 0.44;
+          drawRoundedRect(ctx, w / 2 - 96, centerY - 96, 192, 192, 36);
+          ctx.fillStyle = colors.bgCard;
+          ctx.fill();
+          ctx.strokeStyle = colors.borderHairline;
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+
           if (!finished) {
             if (trialIdx >= isis.length || totalElapsed >= 4000) {
               phase = 'DONE';
@@ -82,23 +105,22 @@ export const WarmupCanvas: React.FC<WarmupCanvasProps> = React.memo(
               const targetIsi = isis[trialIdx] ?? 850;
               if (nowMs - phaseStartMs >= targetIsi) {
                 phase = 'STIMULUS';
-                // Draw target circle immediately and capture VSync onset
-                ctx.fillStyle = colors.textPrimary;
+                ctx.fillStyle = colors.accentPrimary;
                 ctx.beginPath();
-                ctx.arc(w / 2, h * 0.44, 34, 0, Math.PI * 2);
+                ctx.arc(w / 2, centerY, 44, 0, Math.PI * 2);
                 ctx.fill();
                 stimOnsetMs = performance.now();
               } else {
                 ctx.strokeStyle = colors.borderHairline;
-                ctx.lineWidth = 1.5;
+                ctx.lineWidth = 3;
                 ctx.beginPath();
-                ctx.arc(w / 2, h * 0.44, 34, 0, Math.PI * 2);
+                ctx.arc(w / 2, centerY, 44, 0, Math.PI * 2);
                 ctx.stroke();
               }
             } else if (phase === 'STIMULUS') {
-              ctx.fillStyle = colors.textPrimary;
+              ctx.fillStyle = colors.accentPrimary;
               ctx.beginPath();
-              ctx.arc(w / 2, h * 0.44, 34, 0, Math.PI * 2);
+              ctx.arc(w / 2, centerY, 44, 0, Math.PI * 2);
               ctx.fill();
 
               if (nowMs - stimOnsetMs > 650) {
@@ -127,23 +149,21 @@ export const WarmupCanvas: React.FC<WarmupCanvasProps> = React.memo(
             }
           }
 
-          // Bottom Touch Pad
+          // Bottom Tactile Touch Button
           const padHeight = 128;
-          const padTop = h - padHeight - 28;
-          ctx.fillStyle = nowMs < tapFlashUntil ? colors.bgElevated : colors.bgPrimary;
-          ctx.fillRect(padX, padTop, w - padX * 2, padHeight);
-          ctx.strokeStyle =
-            nowMs < tapFlashUntil ? colors.textPrimary : colors.borderHairline;
-          ctx.lineWidth = 1;
-          ctx.strokeRect(padX, padTop, w - padX * 2, padHeight);
+          const padTop = h - padHeight - 30;
+          const isFlashing = nowMs < tapFlashUntil;
+          drawRoundedRect(ctx, padX, padTop, w - padX * 2, padHeight, 24);
+          ctx.fillStyle = isFlashing ? colors.signalOptimal : colors.accentPrimary;
+          ctx.fill();
 
-          ctx.fillStyle = colors.textPrimary;
-          ctx.font = '600 13px "JetBrains Mono", monospace';
+          ctx.fillStyle = '#FFFFFF';
+          ctx.font = '800 18px "Plus Jakarta Sans", sans-serif';
           ctx.textAlign = 'center';
-          ctx.fillText(touchZoneLabel, w / 2, padTop + padHeight / 2 + 4);
+          ctx.fillText(touchZoneLabel, w / 2, padTop + padHeight / 2 + 6);
         },
         (touchPerfMs) => {
-          tapFlashUntil = touchPerfMs + 90;
+          tapFlashUntil = touchPerfMs + 95;
           if (phase === 'STIMULUS' && !finished) {
             const rtMs = Math.max(0, touchPerfMs - stimOnsetMs);
             recorded.push({
@@ -192,10 +212,6 @@ interface SartCanvasProps {
   onComplete: (trials: RawTrialRecord[], detectedHz: number) => void;
 }
 
-/**
- * Imperative High-DPI Rhythmic SART Canvas (25.0s, 25 trials, 1000ms SOA: 250ms digit + 750ms neutral mask).
- * Zero React re-renders and zero haptics/audio during measurement.
- */
 export const SartCanvas: React.FC<SartCanvasProps> = React.memo(
   ({
     sessionId,
@@ -246,7 +262,6 @@ export const SartCanvas: React.FC<SartCanvasProps> = React.memo(
               : null;
           const isAnticipatory = rtMs !== null && rtMs < 100;
           const validWindowTap = tapped && rtMs !== null && rtMs >= 100 && rtMs <= 950;
-
           const isCorrect = item.isNoGo ? !validWindowTap : validWindowTap;
 
           return {
@@ -285,31 +300,59 @@ export const SartCanvas: React.FC<SartCanvasProps> = React.memo(
           ctx.fillStyle = colors.bgPrimary;
           ctx.fillRect(0, 0, w, h);
 
-          // Header & Progress
-          const padX = 24;
-          const topY = 28;
-          ctx.fillStyle = colors.textPrimary;
-          ctx.font = '600 12px "JetBrains Mono", monospace';
+          const padX = 22;
+          const topY = 34;
+
+          ctx.fillStyle = colors.accentPrimary;
+          ctx.font = '700 14px "Plus Jakarta Sans", sans-serif';
           ctx.textAlign = 'left';
           ctx.fillText(badgeLabel, padX, topY);
 
           const remSec = Math.max(0, Math.ceil((25000 - elapsedMs) / 1000));
+          ctx.fillStyle = colors.textPrimary;
+          ctx.font = '700 15px "JetBrains Mono", monospace';
           ctx.textAlign = 'right';
           ctx.fillText(`00:${String(remSec).padStart(2, '0')} s`, w - padX, topY);
 
           const progress = Math.min(1, elapsedMs / 25000);
-          ctx.fillStyle = colors.borderHairline;
-          ctx.fillRect(padX, topY + 12, w - padX * 2, 2);
-          ctx.fillStyle = colors.textPrimary;
-          ctx.fillRect(padX, topY + 12, (w - padX * 2) * progress, 2);
+          drawRoundedRect(ctx, padX, topY + 14, w - padX * 2, 8, 4);
+          ctx.fillStyle = colors.bgElevated;
+          ctx.fill();
 
-          // Rule cue lines
-          ctx.fillStyle = colors.textSecondary;
-          ctx.font = '600 11px "Inter", sans-serif';
+          drawRoundedRect(
+            ctx,
+            padX,
+            topY + 14,
+            Math.max(10, (w - padX * 2) * progress),
+            8,
+            4
+          );
+          ctx.fillStyle = colors.accentPrimary;
+          ctx.fill();
+
+          // Dual Color-Coded Rule Pills
+          const pillY = topY + 34;
+          const gap = 10;
+          const pillW = (w - padX * 2 - gap) / 2;
+          drawRoundedRect(ctx, padX, pillY, pillW, 38, 12);
+          ctx.fillStyle = colors.signalOptimalSoft;
+          ctx.fill();
+          ctx.fillStyle = colors.signalOptimal;
+          ctx.font = '800 12.5px "Plus Jakarta Sans", sans-serif';
           ctx.textAlign = 'center';
-          ctx.fillText(ruleTopText, w / 2, topY + 46);
-          ctx.fillStyle = colors.textPrimary;
-          ctx.fillText(ruleBottomText, w / 2, topY + 64);
+          ctx.fillText(ruleTopText, padX + pillW / 2, pillY + 24, pillW - 12);
+
+          drawRoundedRect(ctx, padX + pillW + gap, pillY, pillW, 38, 12);
+          ctx.fillStyle = colors.signalDeviationSoft;
+          ctx.fill();
+          ctx.fillStyle = colors.signalDeviation;
+          ctx.font = '800 12.5px "Plus Jakarta Sans", sans-serif';
+          ctx.fillText(
+            ruleBottomText,
+            padX + pillW + gap + pillW / 2,
+            pillY + 24,
+            pillW - 12
+          );
 
           if (elapsedMs >= 25000) {
             finalizeSart(hz);
@@ -322,12 +365,19 @@ export const SartCanvas: React.FC<SartCanvasProps> = React.memo(
 
           const item = sequence[currentIdx]!;
           const rec = trialRecords[currentIdx]!;
-          const centerY = h * 0.45;
+          const centerY = h * 0.46;
+
+          // Stimulus Stage Card
+          drawRoundedRect(ctx, w / 2 - 104, centerY - 104, 208, 208, 36);
+          ctx.fillStyle = colors.bgCard;
+          ctx.fill();
+          ctx.strokeStyle = colors.borderHairline;
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
 
           if (withinTrialMs <= 250) {
-            // Stimulus Digit Phase (0 - 250ms)
             ctx.fillStyle = colors.textPrimary;
-            ctx.font = `500 ${item.fontSizePx}px "JetBrains Mono", monospace`;
+            ctx.font = `700 ${item.fontSizePx}px "JetBrains Mono", monospace`;
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
             ctx.fillText(item.digit, w / 2, centerY);
@@ -337,49 +387,46 @@ export const SartCanvas: React.FC<SartCanvasProps> = React.memo(
               rec.onsetRecorded = true;
             }
           } else {
-            // Neutral Fixation Mask Phase (250 - 1000ms): 56px ring + crosshair (⊕)
             if (!rec.onsetRecorded) {
               rec.tOnsetPerfMs = blockStartMs + currentIdx * 1000;
               rec.onsetRecorded = true;
             }
-            ctx.strokeStyle = colors.textSecondary;
-            ctx.lineWidth = 1.25;
+            ctx.strokeStyle = colors.borderHairline;
+            ctx.lineWidth = 2;
             ctx.beginPath();
-            ctx.arc(w / 2, centerY, 28, 0, Math.PI * 2);
+            ctx.arc(w / 2, centerY, 26, 0, Math.PI * 2);
             ctx.stroke();
 
             ctx.beginPath();
-            ctx.moveTo(w / 2 - 10, centerY);
-            ctx.lineTo(w / 2 + 10, centerY);
-            ctx.moveTo(w / 2, centerY - 10);
-            ctx.lineTo(w / 2, centerY + 10);
+            ctx.moveTo(w / 2 - 9, centerY);
+            ctx.lineTo(w / 2 + 9, centerY);
+            ctx.moveTo(w / 2, centerY - 9);
+            ctx.lineTo(w / 2, centerY + 9);
             ctx.stroke();
           }
 
           ctx.textBaseline = 'alphabetic';
 
-          // Bottom Touch Zone
-          const padHeight = 136;
-          const padTop = h - padHeight - 28;
-          ctx.fillStyle = nowMs < tapFlashUntil ? colors.bgElevated : colors.bgPrimary;
-          ctx.fillRect(padX, padTop, w - padX * 2, padHeight);
-          ctx.strokeStyle =
-            nowMs < tapFlashUntil ? colors.textPrimary : colors.borderHairline;
-          ctx.lineWidth = 1;
-          ctx.strokeRect(padX, padTop, w - padX * 2, padHeight);
+          // Bottom Tactile Touch Pad
+          const padHeight = 132;
+          const padTop = h - padHeight - 30;
+          const isFlashing = nowMs < tapFlashUntil;
+          drawRoundedRect(ctx, padX, padTop, w - padX * 2, padHeight, 24);
+          ctx.fillStyle = isFlashing ? colors.signalOptimal : colors.accentPrimary;
+          ctx.fill();
 
-          ctx.fillStyle = colors.textPrimary;
-          ctx.font = '600 13px "JetBrains Mono", monospace';
+          ctx.fillStyle = '#FFFFFF';
+          ctx.font = '800 20px "Plus Jakarta Sans", sans-serif';
           ctx.textAlign = 'center';
           ctx.fillText(touchZoneLabel, w / 2, padTop + padHeight / 2 - 4);
 
-          ctx.fillStyle = colors.textSecondary;
-          ctx.font = '400 11px "Inter", sans-serif';
-          ctx.fillText(touchZoneSub, w / 2, padTop + padHeight / 2 + 16);
+          ctx.fillStyle = 'rgba(255,255,255,0.86)';
+          ctx.font = '600 13.5px "Plus Jakarta Sans", sans-serif';
+          ctx.fillText(touchZoneSub, w / 2, padTop + padHeight / 2 + 20);
         },
         (touchPerfMs) => {
           if (finished || activeIndex < 0 || activeIndex >= 25) return;
-          tapFlashUntil = touchPerfMs + 85;
+          tapFlashUntil = touchPerfMs + 90;
           const rec = trialRecords[activeIndex]!;
           if (!rec.tapped && rec.onsetRecorded) {
             const delta = touchPerfMs - rec.tOnsetPerfMs;

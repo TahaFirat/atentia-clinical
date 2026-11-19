@@ -1,31 +1,74 @@
 export interface CanvasThemeColors {
   bgPrimary: string;
+  bgCard: string;
   bgElevated: string;
   textPrimary: string;
   textSecondary: string;
   borderHairline: string;
+  accentPrimary: string;
+  accentSoft: string;
+  signalOptimal: string;
+  signalOptimalSoft: string;
+  signalCaution: string;
   signalDeviation: string;
+  signalDeviationSoft: string;
+}
+
+export function drawRoundedRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+): void {
+  const radius = Math.max(0, Math.min(r, w / 2, h / 2));
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.lineTo(x + w - radius, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+  ctx.lineTo(x + w, y + h - radius);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+  ctx.lineTo(x + radius, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
+  ctx.lineTo(x, y + radius);
+  ctx.quadraticCurveTo(x, y, x + radius, y);
+  ctx.closePath();
 }
 
 export function readCanvasThemeColors(): CanvasThemeColors {
   if (typeof window === 'undefined' || typeof document === 'undefined') {
     return {
-      bgPrimary: '#F7F7F5',
-      bgElevated: '#EFECE6',
-      textPrimary: '#111111',
-      textSecondary: '#6E6E6A',
-      borderHairline: '#E4E4E0',
-      signalDeviation: '#C93B2B',
+      bgPrimary: '#F3F6FC',
+      bgCard: '#FFFFFF',
+      bgElevated: '#EAF0FA',
+      textPrimary: '#0F172A',
+      textSecondary: '#334155',
+      borderHairline: '#CBD5E1',
+      accentPrimary: '#4F46E5',
+      accentSoft: '#EEF2FF',
+      signalOptimal: '#059669',
+      signalOptimalSoft: '#ECFDF5',
+      signalCaution: '#D97706',
+      signalDeviation: '#E11D48',
+      signalDeviationSoft: '#FFF1F2',
     };
   }
   const styles = getComputedStyle(document.documentElement);
   return {
-    bgPrimary: styles.getPropertyValue('--bg-primary').trim() || '#F7F7F5',
-    bgElevated: styles.getPropertyValue('--bg-elevated').trim() || '#EFECE6',
-    textPrimary: styles.getPropertyValue('--text-primary').trim() || '#111111',
-    textSecondary: styles.getPropertyValue('--text-secondary').trim() || '#6E6E6A',
-    borderHairline: styles.getPropertyValue('--border-hairline').trim() || '#E4E4E0',
-    signalDeviation: styles.getPropertyValue('--signal-deviation').trim() || '#C93B2B',
+    bgPrimary: styles.getPropertyValue('--bg-primary').trim() || '#F3F6FC',
+    bgCard: styles.getPropertyValue('--bg-card').trim() || '#FFFFFF',
+    bgElevated: styles.getPropertyValue('--bg-elevated').trim() || '#EAF0FA',
+    textPrimary: styles.getPropertyValue('--text-primary').trim() || '#0F172A',
+    textSecondary: styles.getPropertyValue('--text-secondary').trim() || '#334155',
+    borderHairline: styles.getPropertyValue('--border-hairline').trim() || '#CBD5E1',
+    accentPrimary: styles.getPropertyValue('--accent-primary').trim() || '#4F46E5',
+    accentSoft: styles.getPropertyValue('--accent-soft').trim() || '#EEF2FF',
+    signalOptimal: styles.getPropertyValue('--signal-optimal').trim() || '#059669',
+    signalOptimalSoft: styles.getPropertyValue('--signal-optimal-soft').trim() || '#ECFDF5',
+    signalCaution: styles.getPropertyValue('--signal-caution').trim() || '#D97706',
+    signalDeviation: styles.getPropertyValue('--signal-deviation').trim() || '#E11D48',
+    signalDeviationSoft: styles.getPropertyValue('--signal-deviation-soft').trim() || '#FFF1F2',
   };
 }
 

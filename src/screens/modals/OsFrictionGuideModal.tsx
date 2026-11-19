@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Capacitor } from '@capacitor/core';
+import { Smartphone, X } from 'lucide-react';
 import { useI18n } from '../../i18n/I18nProvider';
 
 interface OsFrictionGuideModalProps {
@@ -25,32 +26,34 @@ export const OsFrictionGuideModal: React.FC<OsFrictionGuideModalProps> = ({
       aria-modal="true"
       className="fixed inset-0 z-50 flex flex-col bg-surface text-ink"
       style={{
-        paddingTop: 'max(16px, env(safe-area-inset-top))',
-        paddingBottom: 'max(20px, env(safe-area-inset-bottom))',
+        paddingTop: 'max(18px, env(safe-area-inset-top))',
+        paddingBottom: 'max(22px, env(safe-area-inset-bottom))',
       }}
     >
-      <div className="flex items-center justify-between border-b border-hairline px-6 pb-3">
-        <span className="clinical-metric text-xs font-semibold uppercase tracking-wider">
-          {t.protocol.osGuide.modalTitle}
-        </span>
+      <div className="mx-auto flex w-full max-w-lg items-center justify-between px-5 pb-3">
+        <div className="flex items-center gap-2 text-[17px] font-extrabold text-ink">
+          <Smartphone className="h-5 w-5 text-accent" />
+          <span>{t.protocol.osGuide.modalTitle}</span>
+        </div>
         <button
           type="button"
           onClick={onClose}
-          className="border border-hairline px-3 py-1.5 text-xs font-semibold uppercase tracking-wider hover:border-ink"
+          className="inline-flex items-center gap-1 rounded-xl border border-hairline bg-card px-3.5 py-2 text-xs font-bold text-ink shadow-sm"
         >
-          {t.common.close}
+          <X className="h-4 w-4" />
+          <span>{t.common.close}</span>
         </button>
       </div>
 
-      <div className="px-6 pt-4">
-        <div className="grid grid-cols-2 border border-hairline">
+      <div className="mx-auto w-full max-w-lg px-5 pt-1">
+        <div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-hairline bg-card p-1 shadow-sm">
           <button
             type="button"
             onClick={() => setSelectedOs('ios')}
-            className={`py-2.5 text-xs font-semibold uppercase tracking-wider ${
+            className={`rounded-xl py-2.5 text-[13.5px] font-bold ${
               selectedOs === 'ios'
-                ? 'bg-actionFill text-actionText'
-                : 'bg-surface text-muted'
+                ? 'bg-accent text-white shadow-sm'
+                : 'text-muted hover:text-ink'
             }`}
           >
             {t.protocol.osGuide.iosTab}
@@ -58,10 +61,10 @@ export const OsFrictionGuideModal: React.FC<OsFrictionGuideModalProps> = ({
           <button
             type="button"
             onClick={() => setSelectedOs('android')}
-            className={`py-2.5 text-xs font-semibold uppercase tracking-wider ${
+            className={`rounded-xl py-2.5 text-[13.5px] font-bold ${
               selectedOs === 'android'
-                ? 'bg-actionFill text-actionText'
-                : 'bg-surface text-muted'
+                ? 'bg-accent text-white shadow-sm'
+                : 'text-muted hover:text-ink'
             }`}
           >
             {t.protocol.osGuide.androidTab}
@@ -69,18 +72,18 @@ export const OsFrictionGuideModal: React.FC<OsFrictionGuideModalProps> = ({
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto px-6 py-5">
+      <div className="mx-auto flex-1 w-full max-w-lg overflow-y-auto px-5 py-4">
         {selectedOs === 'ios' ? (
-          <div className="space-y-6">
-            <div className="border border-hairline p-4">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-ink">
+          <div className="space-y-4">
+            <div className="app-card p-4">
+              <h3 className="text-[15px] font-extrabold text-ink">
                 {t.protocol.osGuide.iosDelayTitle}
               </h3>
-              <ol className="mt-3 space-y-2.5 text-xs leading-relaxed text-muted">
+              <ol className="mt-3 space-y-2.5 text-[14px] font-medium leading-relaxed text-muted">
                 {t.protocol.osGuide.iosDelaySteps.map((step, i) => (
-                  <li key={i} className="flex gap-2.5">
-                    <span className="clinical-metric font-semibold text-ink">
-                      0{i + 1}.
+                  <li key={i} className="flex gap-3">
+                    <span className="clinical-metric flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accentSoft text-xs font-extrabold text-accent">
+                      {i + 1}
                     </span>
                     <span>{step}</span>
                   </li>
@@ -88,26 +91,26 @@ export const OsFrictionGuideModal: React.FC<OsFrictionGuideModalProps> = ({
               </ol>
             </div>
 
-            <div className="border border-hairline bg-elevated p-4">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-ink">
+            <div className="app-card p-4">
+              <h3 className="text-[15px] font-extrabold text-ink">
                 {t.protocol.osGuide.iosGrayscaleTitle}
               </h3>
-              <p className="mt-2 text-xs leading-relaxed text-muted">
+              <p className="mt-2 text-[14px] font-medium leading-relaxed text-muted">
                 {t.protocol.osGuide.iosGrayscaleBody}
               </p>
             </div>
           </div>
         ) : (
-          <div className="space-y-6">
-            <div className="border border-hairline p-4">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-ink">
+          <div className="space-y-4">
+            <div className="app-card p-4">
+              <h3 className="text-[15px] font-extrabold text-ink">
                 {t.protocol.osGuide.androidOneUiTitle}
               </h3>
-              <ol className="mt-3 space-y-2.5 text-xs leading-relaxed text-muted">
+              <ol className="mt-3 space-y-2.5 text-[14px] font-medium leading-relaxed text-muted">
                 {t.protocol.osGuide.androidOneUiSteps.map((step, i) => (
-                  <li key={i} className="flex gap-2.5">
-                    <span className="clinical-metric font-semibold text-ink">
-                      0{i + 1}.
+                  <li key={i} className="flex gap-3">
+                    <span className="clinical-metric flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accentSoft text-xs font-extrabold text-accent">
+                      {i + 1}
                     </span>
                     <span>{step}</span>
                   </li>
@@ -115,15 +118,15 @@ export const OsFrictionGuideModal: React.FC<OsFrictionGuideModalProps> = ({
               </ol>
             </div>
 
-            <div className="border border-hairline bg-elevated p-4">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-ink">
+            <div className="app-card p-4">
+              <h3 className="text-[15px] font-extrabold text-ink">
                 {t.protocol.osGuide.androidStockTitle}
               </h3>
-              <ol className="mt-3 space-y-2.5 text-xs leading-relaxed text-muted">
+              <ol className="mt-3 space-y-2.5 text-[14px] font-medium leading-relaxed text-muted">
                 {t.protocol.osGuide.androidStockSteps.map((step, i) => (
-                  <li key={i} className="flex gap-2.5">
-                    <span className="clinical-metric font-semibold text-ink">
-                      0{i + 1}.
+                  <li key={i} className="flex gap-3">
+                    <span className="clinical-metric flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accentSoft text-xs font-extrabold text-accent">
+                      {i + 1}
                     </span>
                     <span>{step}</span>
                   </li>

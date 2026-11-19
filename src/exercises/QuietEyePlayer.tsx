@@ -1,5 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ChronometryCanvasRunner } from '../engine/ChronometryCanvasRunner';
+import { ArrowRight, CheckCircle2, Eye, X } from 'lucide-react';
+import {
+  ChronometryCanvasRunner,
+  drawRoundedRect,
+} from '../engine/ChronometryCanvasRunner';
 import {
   setChronometryHapticsLock,
   triggerLightClinicalHaptic,
@@ -85,23 +89,33 @@ export const QuietEyePlayer: React.FC<QuietEyePlayerProps> = ({
         ctx.fillStyle = colors.bgPrimary;
         ctx.fillRect(0, 0, w, h);
 
-        // Header
-        const padX = 24;
-        const topY = 28;
-        ctx.fillStyle = colors.textPrimary;
-        ctx.font = '600 12px "JetBrains Mono", monospace';
+        const padX = 22;
+        const topY = 34;
+        ctx.fillStyle = colors.accentPrimary;
+        ctx.font = '700 14px "Plus Jakarta Sans", sans-serif';
         ctx.textAlign = 'left';
-        ctx.fillText('QUIET EYE · FOVEAL FIXATION', padX, topY);
+        ctx.fillText(t.protocol.exercises.QUIET_EYE.title, padX, topY);
 
         const remSec = Math.max(0, Math.ceil((totalMs - elapsedMs) / 1000));
+        ctx.fillStyle = colors.textPrimary;
+        ctx.font = '700 15px "JetBrains Mono", monospace';
         ctx.textAlign = 'right';
         ctx.fillText(`${remSec} ${t.common.secUnit}`, w - padX, topY);
 
         const progress = Math.min(1, elapsedMs / totalMs);
-        ctx.fillStyle = colors.borderHairline;
-        ctx.fillRect(padX, topY + 12, w - padX * 2, 2);
-        ctx.fillStyle = colors.textPrimary;
-        ctx.fillRect(padX, topY + 12, (w - padX * 2) * progress, 2);
+        drawRoundedRect(ctx, padX, topY + 14, w - padX * 2, 8, 4);
+        ctx.fillStyle = colors.bgElevated;
+        ctx.fill();
+        drawRoundedRect(
+          ctx,
+          padX,
+          topY + 14,
+          Math.max(10, (w - padX * 2) * progress),
+          8,
+          4
+        );
+        ctx.fillStyle = colors.accentPrimary;
+        ctx.fill();
 
         if (elapsedMs >= totalMs && !finished) {
           finished = true;
@@ -136,11 +150,10 @@ export const QuietEyePlayer: React.FC<QuietEyePlayerProps> = ({
         const centerX = w / 2;
         const centerY = h * 0.42;
 
-        // Spawn peripheral scrolling distractors (>110px away from center)
         if (nowMs >= nextDistractorAtMs) {
           const leftSide = Math.random() < 0.5;
           const distW = 46 + Math.random() * 28;
-          const distH = 18 + Math.random() * 22;
+          const distH = 20 + Math.random() * 22;
           const minX = leftSide ? 18 : Math.min(w - distW - 18, centerX + 115);
           const maxX = leftSide ? Math.max(20, centerX - 115 - distW) : w - distW - 18;
           const spawnX = minX + Math.random() * Math.max(4, maxX - minX);
@@ -156,7 +169,6 @@ export const QuietEyePlayer: React.FC<QuietEyePlayerProps> = ({
           nextDistractorAtMs = nowMs + 900 + Math.random() * 700;
         }
 
-        // Render active distractors
         for (let i = distractors.length - 1; i >= 0; i--) {
           const d = distractors[i]!;
           const age = nowMs - d.bornMs;
@@ -165,14 +177,14 @@ export const QuietEyePlayer: React.FC<QuietEyePlayerProps> = ({
             continue;
           }
           const curY = d.y + d.vy * age;
-          ctx.strokeStyle = colors.textPrimary;
-          ctx.lineWidth = 1.25;
-          ctx.strokeRect(d.x, curY, d.w, d.h);
-          ctx.fillStyle = colors.borderHairline;
-          ctx.fillRect(d.x + 6, curY + 6, d.w - 12, 3);
+          drawRoundedRect(ctx, d.x, curY, d.w, d.h, 8);
+          ctx.fillStyle = colors.bgCard;
+          ctx.fill();
+          ctx.strokeStyle = colors.borderHairline;
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
         }
 
-        // Foveal Diamond Verification Pulse every 3000 - 5500ms while holding
         if (diamondActiveOnsetMs === null && nowMs >= nextDiamondAtMs) {
           if (isHolding) {
             diamondActiveOnsetMs = nowMs;
@@ -188,57 +200,55 @@ export const QuietEyePlayer: React.FC<QuietEyePlayerProps> = ({
           nextDiamondAtMs = nowMs + 3000 + Math.random() * 2500;
         }
 
-        // Draw Anchor Reticle (r = 32px)
-        ctx.strokeStyle = isHolding ? colors.textPrimary : colors.borderHairline;
-        ctx.lineWidth = 1;
+        ctx.strokeStyle = isHolding ? colors.accentPrimary : colors.borderHairline;
+        ctx.lineWidth = 2.5;
         ctx.beginPath();
-        ctx.arc(centerX, centerY, 32, 0, Math.PI * 2);
+        ctx.arc(centerX, centerY, 42, 0, Math.PI * 2);
         ctx.stroke();
 
-        // Center Anchor Point (2px radius dot OR 180ms foveal hollow diamond ◇)
         const showDiamond =
-          diamondActiveOnsetMs !== null && nowMs - diamondActiveOnsetMs <= 180;
+          diamondActiveOnsetMs !== null && nowMs - diamondActiveOnsetMs <= 220;
 
         if (showDiamond) {
-          ctx.strokeStyle = colors.textPrimary;
-          ctx.lineWidth = 1.6;
+          ctx.strokeStyle = colors.signalOptimal;
+          ctx.lineWidth = 2.5;
           ctx.beginPath();
-          ctx.moveTo(centerX, centerY - 6);
-          ctx.lineTo(centerX + 6, centerY);
-          ctx.lineTo(centerX, centerY + 6);
-          ctx.lineTo(centerX - 6, centerY);
+          ctx.moveTo(centerX, centerY - 9);
+          ctx.lineTo(centerX + 9, centerY);
+          ctx.lineTo(centerX, centerY + 9);
+          ctx.lineTo(centerX - 9, centerY);
           ctx.closePath();
           ctx.stroke();
         } else {
-          ctx.fillStyle = colors.textPrimary;
+          ctx.fillStyle = colors.accentPrimary;
           ctx.beginPath();
-          ctx.arc(centerX, centerY, 2.5, 0, Math.PI * 2);
+          ctx.arc(centerX, centerY, 4.5, 0, Math.PI * 2);
           ctx.fill();
         }
 
-        // Hint line
         ctx.fillStyle = colors.textSecondary;
-        ctx.font = '400 11px "Inter", sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText(t.protocol.exercises.QUIET_EYE.releaseVerifyHint, centerX, h - 178, w - 48);
-
-        // Bottom Hold Pad Ring
-        const padCenterY = h - 98;
-        ctx.fillStyle = isHolding ? colors.bgElevated : colors.bgPrimary;
-        ctx.beginPath();
-        ctx.arc(centerX, padCenterY, 52, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = isHolding ? colors.textPrimary : colors.borderHairline;
-        ctx.lineWidth = isHolding ? 2 : 1;
-        ctx.stroke();
-
-        ctx.fillStyle = colors.textPrimary;
-        ctx.font = '600 10px "JetBrains Mono", monospace';
+        ctx.font = '600 13.5px "Plus Jakarta Sans", sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText(
-          isHolding ? 'LOCKED' : 'HOLD',
+          t.protocol.exercises.QUIET_EYE.releaseVerifyHint,
           centerX,
-          padCenterY + 4
+          h - 186,
+          w - 44
+        );
+
+        const padCenterY = h - 98;
+        ctx.fillStyle = isHolding ? colors.signalOptimal : colors.accentPrimary;
+        ctx.beginPath();
+        ctx.arc(centerX, padCenterY, 56, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = '800 13px "Plus Jakarta Sans", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(
+          isHolding ? 'ODAKLANDI' : t.protocol.exercises.QUIET_EYE.holdPadLabel,
+          centerX,
+          padCenterY + 5
         );
       },
       (_touchPerfMs, _x, y, _w, height) => {
@@ -272,44 +282,45 @@ export const QuietEyePlayer: React.FC<QuietEyePlayerProps> = ({
 
   if (stage === 'BRIEFING') {
     return (
-      <div className="safe-screen flex flex-col justify-between bg-surface text-ink">
+      <div className="safe-screen mx-auto flex max-w-lg flex-col justify-between bg-surface text-ink">
         <div>
-          <div className="flex items-center justify-between border-b border-hairline pb-3">
-            <span className="clinical-metric text-xs uppercase tracking-wider text-muted">
-              {t.protocol.exercises.QUIET_EYE.title}
+          <div className="flex items-center justify-between pb-3">
+            <span className="rounded-full bg-accentSoft px-3.5 py-1.5 text-xs font-bold text-accent">
+              {targetDurationSec} {t.common.secUnit}
             </span>
             <button
               type="button"
               onClick={onCancel}
-              className="clinical-metric text-xs uppercase text-muted hover:text-ink"
+              className="inline-flex items-center gap-1 rounded-xl border border-hairline bg-card px-3 py-1.5 text-xs font-bold text-ink"
             >
-              {t.common.close}
+              <X className="h-4 w-4" />
+              <span>{t.common.close}</span>
             </button>
           </div>
 
-          <h1 className="mt-6 text-xl font-semibold tracking-tight">
-            {t.protocol.exercises.QUIET_EYE.title}
-          </h1>
-          <p className="mt-1 text-xs text-muted">{t.protocol.exercises.QUIET_EYE.subtitle}</p>
-
-          <div className="mt-6 border border-hairline bg-elevated p-4 text-sm leading-relaxed">
-            {t.protocol.exercises.QUIET_EYE.instruction}
-          </div>
-
-          <div className="mt-4 flex items-center justify-between border border-hairline px-4 py-3 text-xs">
-            <span className="text-muted">{t.welcome.specDurationLabel}</span>
-            <span className="clinical-metric font-semibold">
-              {targetDurationSec} {t.common.secUnit}
-            </span>
+          <div className="app-card mt-4 p-6 text-center">
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-accentSoft text-accent">
+              <Eye className="h-8 w-8" />
+            </div>
+            <h1 className="mt-4 text-[23px] font-extrabold tracking-tight text-ink">
+              {t.protocol.exercises.QUIET_EYE.title}
+            </h1>
+            <p className="mt-1.5 text-[14px] font-semibold text-muted">
+              {t.protocol.exercises.QUIET_EYE.subtitle}
+            </p>
+            <div className="mt-5 rounded-2xl bg-surface p-4 text-left text-[15px] font-semibold leading-relaxed text-ink">
+              {t.protocol.exercises.QUIET_EYE.instruction}
+            </div>
           </div>
         </div>
 
         <button
           type="button"
           onClick={() => setStage('ACTIVE')}
-          className="w-full bg-actionFill py-4 text-sm font-semibold uppercase tracking-wider text-actionText"
+          className="primary-cta flex w-full items-center justify-center gap-2 py-4 text-[16px] font-extrabold"
         >
-          {t.protocol.startExerciseBtn} →
+          <span>{t.common.readyStartBtn}</span>
+          <ArrowRight className="h-5 w-5" />
         </button>
       </div>
     );
@@ -329,27 +340,33 @@ export const QuietEyePlayer: React.FC<QuietEyePlayerProps> = ({
   const clampedScore = Math.max(0, Math.min(100, finalScore));
 
   return (
-    <div className="safe-screen flex flex-col justify-between bg-surface text-ink">
-      <div>
-        <div className="border-b border-hairline pb-3">
-          <span className="clinical-metric text-xs uppercase tracking-wider text-muted">
+    <div className="safe-screen mx-auto flex max-w-lg flex-col justify-between bg-surface text-ink">
+      <div className="my-auto">
+        <div className="app-card p-6 text-center">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-optimalSoft text-optimal">
+            <CheckCircle2 className="h-8 w-8" />
+          </div>
+          <div className="mt-3 text-[15px] font-extrabold text-optimal">
             {t.protocol.exercises.finishSummaryTitle}
-          </span>
-        </div>
-
-        <div className="mt-6 border border-hairline bg-elevated p-5">
-          <div className="clinical-metric text-4xl font-semibold">{clampedScore}%</div>
-          <div className="mt-4 space-y-2 border-t border-hairline pt-4 text-xs">
+          </div>
+          <div className="clinical-metric mt-2 text-[48px] font-extrabold text-ink">
+            %{clampedScore}
+          </div>
+          <div className="mt-5 space-y-2.5 border-t border-hairline pt-4 text-[14px]">
             <div className="flex justify-between">
-              <span className="text-muted">{t.protocol.exercises.QUIET_EYE.metricStability}</span>
-              <span className="clinical-metric font-semibold">
-                {summary?.holdStabilityPercent ?? 0}%
+              <span className="font-semibold text-muted">
+                {t.protocol.exercises.QUIET_EYE.metricStability}
+              </span>
+              <span className="clinical-metric font-extrabold text-ink">
+                %{summary?.holdStabilityPercent ?? 0}
               </span>
             </div>
             <div className="flex justify-between">
-              <span className="text-muted">{t.protocol.exercises.QUIET_EYE.metricHitRate}</span>
-              <span className="clinical-metric font-semibold">
-                {summary?.fovealHitRatePercent ?? 100}%
+              <span className="font-semibold text-muted">
+                {t.protocol.exercises.QUIET_EYE.metricHitRate}
+              </span>
+              <span className="clinical-metric font-extrabold text-ink">
+                %{summary?.fovealHitRatePercent ?? 100}
               </span>
             </div>
           </div>
@@ -374,9 +391,10 @@ export const QuietEyePlayer: React.FC<QuietEyePlayerProps> = ({
             completedAtEpochMs: Date.now(),
           });
         }}
-        className="w-full bg-actionFill py-4 text-sm font-semibold uppercase tracking-wider text-actionText"
+        className="primary-cta flex w-full items-center justify-center gap-2 py-4 text-[16px] font-extrabold"
       >
-        {t.protocol.exercises.saveAndReturnBtn} →
+        <span>{t.protocol.exercises.saveAndReturnBtn}</span>
+        <ArrowRight className="h-5 w-5" />
       </button>
     </div>
   );

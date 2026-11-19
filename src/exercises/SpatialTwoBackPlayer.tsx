@@ -1,5 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ChronometryCanvasRunner } from '../engine/ChronometryCanvasRunner';
+import { ArrowRight, CheckCircle2, Grid3X3, X } from 'lucide-react';
+import {
+  ChronometryCanvasRunner,
+  drawRoundedRect,
+} from '../engine/ChronometryCanvasRunner';
 import { normalInverseCdf } from '../engine/math/compositeIndex';
 import {
   setChronometryHapticsLock,
@@ -90,7 +94,6 @@ export const SpatialTwoBackPlayer: React.FC<SpatialTwoBackPlayerProps> = ({
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
-  // Check if user's last 2 Spatial 2-Back sessions achieved >= 88% to unlock optional 3-Back
   useEffect(() => {
     void (async () => {
       try {
@@ -139,22 +142,33 @@ export const SpatialTwoBackPlayer: React.FC<SpatialTwoBackPlayerProps> = ({
         ctx.fillStyle = colors.bgPrimary;
         ctx.fillRect(0, 0, w, h);
 
-        const padX = 24;
-        const topY = 28;
-        ctx.fillStyle = colors.textPrimary;
-        ctx.font = '600 12px "JetBrains Mono", monospace';
+        const padX = 22;
+        const topY = 34;
+        ctx.fillStyle = colors.accentPrimary;
+        ctx.font = '700 14px "Plus Jakarta Sans", sans-serif';
         ctx.textAlign = 'left';
-        ctx.fillText(`SPATIAL ${nBackLevel}-BACK · WORKING MEMORY`, padX, topY);
+        ctx.fillText(t.protocol.exercises.SPATIAL_2BACK.title, padX, topY);
 
         const currentStep = Math.min(targetTrials, Math.floor(elapsedMs / soaMs) + 1);
+        ctx.fillStyle = colors.textPrimary;
+        ctx.font = '700 15px "JetBrains Mono", monospace';
         ctx.textAlign = 'right';
         ctx.fillText(`${currentStep} / ${targetTrials}`, w - padX, topY);
 
         const progress = Math.min(1, elapsedMs / totalDurationMs);
-        ctx.fillStyle = colors.borderHairline;
-        ctx.fillRect(padX, topY + 12, w - padX * 2, 2);
-        ctx.fillStyle = colors.textPrimary;
-        ctx.fillRect(padX, topY + 12, (w - padX * 2) * progress, 2);
+        drawRoundedRect(ctx, padX, topY + 14, w - padX * 2, 8, 4);
+        ctx.fillStyle = colors.bgElevated;
+        ctx.fill();
+        drawRoundedRect(
+          ctx,
+          padX,
+          topY + 14,
+          Math.max(10, (w - padX * 2) * progress),
+          8,
+          4
+        );
+        ctx.fillStyle = colors.accentPrimary;
+        ctx.fill();
 
         if (elapsedMs >= totalDurationMs && !finished) {
           finished = true;
@@ -178,7 +192,6 @@ export const SpatialTwoBackPlayer: React.FC<SpatialTwoBackPlayerProps> = ({
             }
           }
 
-          // Log-linear Hautus (1995) adjustment for SDT d'
           const hitRateAdj = (hitCount + 0.5) / (targetTotal + 1);
           const faRateAdj = (falseAlarmCount + 0.5) / (Math.max(1, nonTargetTotal) + 1);
           const dPrime = Number(
@@ -209,54 +222,51 @@ export const SpatialTwoBackPlayer: React.FC<SpatialTwoBackPlayerProps> = ({
         const withinMs = elapsedMs - idx * soaMs;
         activeIdx = idx;
 
-        // Draw 3x3 Grid
-        const gridSize = Math.min(w - 72, 264);
-        const cellSize = gridSize / 3;
+        const gridSize = Math.min(w - 64, 276);
+        const gap = 8;
+        const cellSize = (gridSize - gap * 2) / 3;
         const gridX = (w - gridSize) / 2;
         const gridY = h * 0.42 - gridSize / 2;
 
-        const litCell = withinMs <= 500 ? positions[idx]! : -1;
+        const litCell = withinMs <= 550 ? positions[idx]! : -1;
 
         for (let r = 0; r < 3; r++) {
           for (let c = 0; c < 3; c++) {
             const cellIdx = r * 3 + c;
-            const cx = gridX + c * cellSize;
-            const cy = gridY + r * cellSize;
+            const cx = gridX + c * (cellSize + gap);
+            const cy = gridY + r * (cellSize + gap);
 
-            if (cellIdx === litCell) {
-              ctx.fillStyle = colors.textPrimary;
-              ctx.fillRect(cx + 4, cy + 4, cellSize - 8, cellSize - 8);
-            }
-            ctx.strokeStyle = colors.borderHairline;
-            ctx.lineWidth = 1;
-            ctx.strokeRect(cx, cy, cellSize, cellSize);
+            drawRoundedRect(ctx, cx, cy, cellSize, cellSize, 16);
+            ctx.fillStyle = cellIdx === litCell ? colors.accentPrimary : colors.bgCard;
+            ctx.fill();
+            ctx.strokeStyle =
+              cellIdx === litCell ? colors.accentPrimary : colors.borderHairline;
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
           }
         }
 
-        // Bottom Match Button
-        const btnH = 88;
+        const btnH = 104;
         const btnY = h - btnH - 32;
         const isTappedForTrial = Boolean(responded[idx]);
+        drawRoundedRect(ctx, padX, btnY, w - padX * 2, btnH, 24);
         ctx.fillStyle =
           nowMs < tapFlashUntil || isTappedForTrial
-            ? colors.bgElevated
-            : colors.bgPrimary;
-        ctx.fillRect(padX, btnY, w - padX * 2, btnH);
-        ctx.strokeStyle = isTappedForTrial ? colors.textPrimary : colors.borderHairline;
-        ctx.lineWidth = isTappedForTrial ? 1.5 : 1;
-        ctx.strokeRect(padX, btnY, w - padX * 2, btnH);
+            ? colors.signalOptimal
+            : colors.accentPrimary;
+        ctx.fill();
 
-        ctx.fillStyle = colors.textPrimary;
-        ctx.font = '600 13px "JetBrains Mono", monospace';
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = '800 17px "Plus Jakarta Sans", sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText(
-          `${nBackLevel}-BACK · ${t.protocol.exercises.SPATIAL_2BACK.matchBtn}`,
+          t.protocol.exercises.SPATIAL_2BACK.matchBtn,
           w / 2,
-          btnY + btnH / 2 + 4
+          btnY + btnH / 2 + 6
         );
       },
       (touchPerfMs, _x, logicalY, _w, height) => {
-        if (finished || logicalY < height - 140) return;
+        if (finished || logicalY < height - 150) return;
         tapFlashUntil = touchPerfMs + 100;
         responded[activeIdx] = true;
       }
@@ -270,74 +280,72 @@ export const SpatialTwoBackPlayer: React.FC<SpatialTwoBackPlayerProps> = ({
 
   if (stage === 'BRIEFING') {
     return (
-      <div className="safe-screen flex flex-col justify-between bg-surface text-ink">
+      <div className="safe-screen mx-auto flex max-w-lg flex-col justify-between bg-surface text-ink">
         <div>
-          <div className="flex items-center justify-between border-b border-hairline pb-3">
-            <span className="clinical-metric text-xs uppercase tracking-wider text-muted">
-              {t.protocol.exercises.SPATIAL_2BACK.title}
+          <div className="flex items-center justify-between pb-3">
+            <span className="rounded-full bg-accentSoft px-3.5 py-1.5 text-xs font-bold text-accent">
+              {targetTrials} {t.common.trialsUnit}
             </span>
             <button
               type="button"
               onClick={onCancel}
-              className="clinical-metric text-xs uppercase text-muted hover:text-ink"
+              className="inline-flex items-center gap-1 rounded-xl border border-hairline bg-card px-3 py-1.5 text-xs font-bold text-ink"
             >
-              {t.common.close}
+              <X className="h-4 w-4" />
+              <span>{t.common.close}</span>
             </button>
           </div>
 
-          <h1 className="mt-6 text-xl font-semibold tracking-tight">
-            {t.protocol.exercises.SPATIAL_2BACK.title}
-          </h1>
-          <p className="mt-1 text-xs text-muted">
-            {t.protocol.exercises.SPATIAL_2BACK.subtitle}
-          </p>
-
-          <div className="mt-6 border border-hairline bg-elevated p-4 text-sm leading-relaxed">
-            {t.protocol.exercises.SPATIAL_2BACK.instruction}
-          </div>
-
-          {threeBackUnlocked && (
-            <div className="mt-4 grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => setNBackLevel(2)}
-                className={`border py-2.5 text-xs font-semibold ${
-                  nBackLevel === 2
-                    ? 'border-ink bg-actionFill text-actionText'
-                    : 'border-hairline text-muted'
-                }`}
-              >
-                {t.protocol.exercises.SPATIAL_2BACK.mode2Back}
-              </button>
-              <button
-                type="button"
-                onClick={() => setNBackLevel(3)}
-                className={`border py-2.5 text-xs font-semibold ${
-                  nBackLevel === 3
-                    ? 'border-ink bg-actionFill text-actionText'
-                    : 'border-hairline text-muted'
-                }`}
-              >
-                {t.protocol.exercises.SPATIAL_2BACK.mode3BackUnlocked}
-              </button>
+          <div className="app-card mt-4 p-6 text-center">
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-accentSoft text-accent">
+              <Grid3X3 className="h-8 w-8" />
             </div>
-          )}
+            <h1 className="mt-4 text-[23px] font-extrabold tracking-tight text-ink">
+              {t.protocol.exercises.SPATIAL_2BACK.title}
+            </h1>
+            <p className="mt-1.5 text-[14px] font-semibold text-muted">
+              {t.protocol.exercises.SPATIAL_2BACK.subtitle}
+            </p>
+            <div className="mt-5 rounded-2xl bg-surface p-4 text-left text-[15px] font-semibold leading-relaxed text-ink">
+              {t.protocol.exercises.SPATIAL_2BACK.instruction}
+            </div>
 
-          <div className="mt-4 flex items-center justify-between border border-hairline px-4 py-3 text-xs">
-            <span className="text-muted">{t.welcome.specDurationLabel}</span>
-            <span className="clinical-metric font-semibold">
-              {targetTrials} {t.common.trialsUnit} (~{Math.round(targetTrials * 2.8)}{' '}
-              {t.common.secUnit})
-            </span>
+            {threeBackUnlocked && (
+              <div className="mt-4 grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setNBackLevel(2)}
+                  className={`rounded-xl py-2.5 text-xs font-extrabold ${
+                    nBackLevel === 2
+                      ? 'bg-accent text-white'
+                      : 'border border-hairline bg-surface text-muted'
+                  }`}
+                >
+                  {t.protocol.exercises.SPATIAL_2BACK.mode2Back}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setNBackLevel(3)}
+                  className={`rounded-xl py-2.5 text-xs font-extrabold ${
+                    nBackLevel === 3
+                      ? 'bg-accent text-white'
+                      : 'border border-hairline bg-surface text-muted'
+                  }`}
+                >
+                  {t.protocol.exercises.SPATIAL_2BACK.mode3BackUnlocked}
+                </button>
+              </div>
+            )}
           </div>
         </div>
 
         <button
           type="button"
           onClick={() => setStage('ACTIVE')}
-          className="w-full bg-actionFill py-4 text-sm font-semibold uppercase tracking-wider text-actionText"
+          className="primary-cta flex w-full items-center justify-center gap-2 py-4 text-[16px] font-extrabold"
         >
-          {t.protocol.startExerciseBtn} →
+          <span>{t.common.readyStartBtn}</span>
+          <ArrowRight className="h-5 w-5" />
         </button>
       </div>
     );
@@ -350,31 +358,33 @@ export const SpatialTwoBackPlayer: React.FC<SpatialTwoBackPlayerProps> = ({
   const acc = summary?.accuracyPercent ?? 0;
 
   return (
-    <div className="safe-screen flex flex-col justify-between bg-surface text-ink">
-      <div>
-        <div className="border-b border-hairline pb-3">
-          <span className="clinical-metric text-xs uppercase tracking-wider text-muted">
+    <div className="safe-screen mx-auto flex max-w-lg flex-col justify-between bg-surface text-ink">
+      <div className="my-auto">
+        <div className="app-card p-6 text-center">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-optimalSoft text-optimal">
+            <CheckCircle2 className="h-8 w-8" />
+          </div>
+          <div className="mt-3 text-[15px] font-extrabold text-optimal">
             {t.protocol.exercises.finishSummaryTitle}
-          </span>
-        </div>
-
-        <div className="mt-6 border border-hairline bg-elevated p-5">
-          <div className="clinical-metric text-4xl font-semibold">{acc}%</div>
-          <div className="mt-4 space-y-2 border-t border-hairline pt-4 text-xs">
+          </div>
+          <div className="clinical-metric mt-2 text-[48px] font-extrabold text-ink">
+            %{acc}
+          </div>
+          <div className="mt-5 space-y-2.5 border-t border-hairline pt-4 text-[14px]">
             <div className="flex justify-between">
-              <span className="text-muted">
-                {t.protocol.exercises.SPATIAL_2BACK.metricDPrime}
+              <span className="font-semibold text-muted">
+                {t.protocol.exercises.SPATIAL_2BACK.metricHits}
               </span>
-              <span className="clinical-metric font-semibold">
-                {summary?.dPrime.toFixed(2) ?? '0.00'}
+              <span className="clinical-metric font-extrabold text-ink">
+                {summary?.hitCount ?? 0} / {summary?.targetTotal ?? 0}
               </span>
             </div>
             <div className="flex justify-between">
-              <span className="text-muted">
-                {t.protocol.exercises.SPATIAL_2BACK.metricHits}
+              <span className="font-semibold text-muted">
+                {t.protocol.exercises.SPATIAL_2BACK.metricDPrime}
               </span>
-              <span className="clinical-metric font-semibold">
-                {summary?.hitCount ?? 0} / {summary?.targetTotal ?? 0}
+              <span className="clinical-metric font-extrabold text-ink">
+                {summary?.dPrime.toFixed(2) ?? '0.00'}
               </span>
             </div>
           </div>
@@ -400,9 +410,10 @@ export const SpatialTwoBackPlayer: React.FC<SpatialTwoBackPlayerProps> = ({
             completedAtEpochMs: Date.now(),
           });
         }}
-        className="w-full bg-actionFill py-4 text-sm font-semibold uppercase tracking-wider text-actionText"
+        className="primary-cta flex w-full items-center justify-center gap-2 py-4 text-[16px] font-extrabold"
       >
-        {t.protocol.exercises.saveAndReturnBtn} →
+        <span>{t.protocol.exercises.saveAndReturnBtn}</span>
+        <ArrowRight className="h-5 w-5" />
       </button>
     </div>
   );

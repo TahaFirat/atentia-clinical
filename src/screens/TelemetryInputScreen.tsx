@@ -1,5 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
+import { ArrowRight, ImagePlus, ShieldCheck, Sliders } from 'lucide-react';
 import { computeTelemetryScores } from '../engine/math/telemetry';
 import { useI18n } from '../i18n/I18nProvider';
 import { triggerSelectionHaptic } from '../services/hapticsService';
@@ -75,7 +76,6 @@ export const TelemetryInputScreen: React.FC<TelemetryInputScreenProps> = ({
 
     const outcome = await parseScreenshotTelemetryEphemeral(file);
     setOcrLoading(false);
-    // Reset file input value so same screenshot can be re-selected if desired
     ev.target.value = '';
 
     if (outcome.ok) {
@@ -105,50 +105,54 @@ export const TelemetryInputScreen: React.FC<TelemetryInputScreenProps> = ({
   return (
     <div className="safe-screen mx-auto flex max-w-lg flex-col justify-between bg-surface text-ink">
       <div>
-        <header className="flex items-center justify-between border-b border-hairline pb-3">
-          <span className="clinical-metric text-xs font-semibold uppercase tracking-wider">
+        <header className="flex items-center justify-between pb-2">
+          <h1 className="text-[22px] font-extrabold tracking-tight text-ink">
             {t.telemetry.sectionTitle}
-          </span>
-          <span className="clinical-metric text-xs text-muted">
+          </h1>
+          <span className="rounded-full bg-accentSoft px-3 py-1 text-xs font-bold text-accent">
             {t.telemetry.stepBadge}
           </span>
         </header>
 
-        {/* Mode Switcher */}
-        <div className="mt-4 grid grid-cols-2 border border-hairline">
-          <button
-            type="button"
-            onClick={() => {
-              void triggerSelectionHaptic();
-              setMode('OCR');
-            }}
-            className={`py-2.5 text-xs font-semibold ${
-              mode === 'OCR' ? 'bg-actionFill text-actionText' : 'bg-surface text-muted'
-            }`}
-          >
-            {t.telemetry.tabOcr}
-          </button>
+        <p className="text-[14px] font-medium leading-relaxed text-muted">
+          {t.telemetry.sectionSubtitle}
+        </p>
+
+        {/* Segmented Mode Switcher */}
+        <div className="mt-3.5 grid grid-cols-2 gap-1.5 rounded-2xl border border-hairline bg-card p-1 shadow-sm">
           <button
             type="button"
             onClick={() => {
               void triggerSelectionHaptic();
               setMode('MANUAL');
             }}
-            className={`py-2.5 text-xs font-semibold ${
-              mode === 'MANUAL'
-                ? 'bg-actionFill text-actionText'
-                : 'bg-surface text-muted'
+            className={`inline-flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-[13.5px] font-bold transition-all ${
+              mode === 'MANUAL' ? 'bg-accent text-white shadow-sm' : 'text-muted hover:text-ink'
             }`}
           >
-            {t.telemetry.tabManual}
+            <Sliders className="h-4 w-4" />
+            <span>{t.telemetry.tabManual}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              void triggerSelectionHaptic();
+              setMode('OCR');
+            }}
+            className={`inline-flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-[13.5px] font-bold transition-all ${
+              mode === 'OCR' ? 'bg-accent text-white shadow-sm' : 'text-muted hover:text-ink'
+            }`}
+          >
+            <ImagePlus className="h-4 w-4" />
+            <span>{t.telemetry.tabOcr}</span>
           </button>
         </div>
 
         {ocrStatus === 'SUCCESS' && (
-          <div className="mt-3 border border-ink bg-elevated p-3 text-xs text-ink">
+          <div className="mt-3 rounded-2xl border border-optimal bg-optimalSoft p-3.5 text-[13.5px] font-bold text-optimal">
             {t.telemetry.ocrSuccessBanner}
             {missingOcrHint && (
-              <div className="mt-1 text-[11px] text-muted">
+              <div className="mt-1 text-xs font-medium text-ink">
                 {t.telemetry.ocrMissingFieldsHint}
               </div>
             )}
@@ -156,28 +160,20 @@ export const TelemetryInputScreen: React.FC<TelemetryInputScreenProps> = ({
         )}
 
         {ocrStatus === 'FALLBACK' && (
-          <div className="mt-3 border border-hairline bg-elevated p-3 text-xs text-muted">
+          <div className="mt-3 rounded-2xl border border-caution bg-cautionSoft p-3.5 text-[13.5px] font-bold text-caution">
             {t.telemetry.ocrFallbackBanner}
           </div>
         )}
 
         {mode === 'OCR' ? (
-          <div className="mt-5 space-y-4">
-            <div className="border border-hairline bg-elevated p-4">
-              <div className="text-xs font-semibold uppercase tracking-wider text-ink">
+          <div className="mt-4 space-y-3.5">
+            <div className="app-card p-4">
+              <div className="text-[15px] font-bold text-ink">
                 {isIosStyle ? t.telemetry.iosGuideTitle : t.telemetry.androidGuideTitle}
               </div>
-              <p className="mt-1.5 text-xs leading-relaxed text-muted">
+              <p className="mt-1.5 text-[14px] font-medium leading-relaxed text-muted">
                 {isIosStyle ? t.telemetry.iosGuideBody : t.telemetry.androidGuideBody}
               </p>
-              {platform === 'web' && (
-                <p className="mt-2 border-t border-hairline pt-2 text-xs leading-relaxed text-muted">
-                  <strong className="font-semibold text-ink">
-                    {t.telemetry.androidGuideTitle}:
-                  </strong>{' '}
-                  {t.telemetry.androidGuideBody}
-                </p>
-              )}
             </div>
 
             <input
@@ -194,22 +190,23 @@ export const TelemetryInputScreen: React.FC<TelemetryInputScreenProps> = ({
               type="button"
               disabled={ocrLoading}
               onClick={() => fileInputRef.current?.click()}
-              className="w-full border border-ink bg-surface py-4 text-xs font-semibold uppercase tracking-wider text-ink hover:bg-elevated"
+              className="flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-accent bg-accentSoft py-4 text-[15px] font-extrabold text-accent"
             >
-              {ocrLoading
-                ? t.telemetry.parsingRamStatus
-                : `${t.telemetry.selectScreenshotBtn} →`}
+              <ImagePlus className="h-5 w-5" />
+              <span>
+                {ocrLoading
+                  ? t.telemetry.parsingRamStatus
+                  : t.telemetry.selectScreenshotBtn}
+              </span>
             </button>
           </div>
         ) : (
-          <div className="mt-4 space-y-3.5">
+          <div className="app-card mt-3.5 space-y-3.5 p-4">
             {/* Total Screen Time */}
             <div>
-              <div className="flex justify-between text-xs">
-                <span className="font-medium text-muted">
-                  {t.telemetry.totalScreenLabel}
-                </span>
-                <span className="clinical-metric font-semibold text-ink">
+              <div className="flex items-center justify-between text-[13.5px]">
+                <span className="font-bold text-ink">{t.telemetry.totalScreenLabel}</span>
+                <span className="clinical-metric rounded-lg bg-accentSoft px-2.5 py-0.5 font-bold text-accent">
                   {formatMinutesToHoursMins(normalized.dailyTotalMinutes, locale)}
                 </span>
               </div>
@@ -220,17 +217,15 @@ export const TelemetryInputScreen: React.FC<TelemetryInputScreenProps> = ({
                 step={5}
                 value={dailyTotalMinutes}
                 onChange={(e) => setDailyTotalMinutes(Number(e.target.value))}
-                className="mt-1.5 w-full accent-ink"
+                className="mt-1.5 w-full accent-accent"
               />
             </div>
 
             {/* Short Vertical Video */}
             <div>
-              <div className="flex justify-between text-xs">
-                <span className="font-medium text-muted">
-                  {t.telemetry.shortVideoLabel}
-                </span>
-                <span className="clinical-metric font-semibold text-ink">
+              <div className="flex items-center justify-between text-[13.5px]">
+                <span className="font-bold text-ink">{t.telemetry.shortVideoLabel}</span>
+                <span className="clinical-metric rounded-lg bg-elevated px-2.5 py-0.5 font-bold text-ink">
                   {formatMinutesToHoursMins(shortVideoMinutes, locale)}
                 </span>
               </div>
@@ -241,17 +236,15 @@ export const TelemetryInputScreen: React.FC<TelemetryInputScreenProps> = ({
                 step={5}
                 value={shortVideoMinutes}
                 onChange={(e) => setShortVideoMinutes(Number(e.target.value))}
-                className="mt-1.5 w-full accent-ink"
+                className="mt-1.5 w-full accent-accent"
               />
             </div>
 
-            {/* Infinite Social Feed */}
+            {/* Social Feed */}
             <div>
-              <div className="flex justify-between text-xs">
-                <span className="font-medium text-muted">
-                  {t.telemetry.socialFeedLabel}
-                </span>
-                <span className="clinical-metric font-semibold text-ink">
+              <div className="flex items-center justify-between text-[13.5px]">
+                <span className="font-bold text-ink">{t.telemetry.socialFeedLabel}</span>
+                <span className="clinical-metric rounded-lg bg-elevated px-2.5 py-0.5 font-bold text-ink">
                   {formatMinutesToHoursMins(infiniteSocialMinutes, locale)}
                 </span>
               </div>
@@ -262,34 +255,15 @@ export const TelemetryInputScreen: React.FC<TelemetryInputScreenProps> = ({
                 step={5}
                 value={infiniteSocialMinutes}
                 onChange={(e) => setInfiniteSocialMinutes(Number(e.target.value))}
-                className="mt-1.5 w-full accent-ink"
-              />
-            </div>
-
-            {/* Gaming */}
-            <div>
-              <div className="flex justify-between text-xs">
-                <span className="font-medium text-muted">{t.telemetry.gamingLabel}</span>
-                <span className="clinical-metric font-semibold text-ink">
-                  {formatMinutesToHoursMins(highArousalGamingMinutes, locale)}
-                </span>
-              </div>
-              <input
-                type="range"
-                min={0}
-                max={360}
-                step={5}
-                value={highArousalGamingMinutes}
-                onChange={(e) => setHighArousalGamingMinutes(Number(e.target.value))}
-                className="mt-1.5 w-full accent-ink"
+                className="mt-1.5 w-full accent-accent"
               />
             </div>
 
             {/* Daily Pickups + Presets */}
             <div>
-              <div className="flex justify-between text-xs">
-                <span className="font-medium text-muted">{t.telemetry.pickupsLabel}</span>
-                <span className="clinical-metric font-semibold text-ink">
+              <div className="flex items-center justify-between text-[13.5px]">
+                <span className="font-bold text-ink">{t.telemetry.pickupsLabel}</span>
+                <span className="clinical-metric rounded-lg bg-elevated px-2.5 py-0.5 font-bold text-ink">
                   {dailyPickups}x
                 </span>
               </div>
@@ -300,9 +274,9 @@ export const TelemetryInputScreen: React.FC<TelemetryInputScreenProps> = ({
                 step={5}
                 value={dailyPickups}
                 onChange={(e) => setDailyPickups(Number(e.target.value))}
-                className="mt-1.5 w-full accent-ink"
+                className="mt-1.5 w-full accent-accent"
               />
-              <div className="mt-1.5 grid grid-cols-4 gap-1">
+              <div className="mt-1.5 grid grid-cols-4 gap-1.5">
                 {[
                   { label: t.telemetry.pickupPresetLow, val: 35 },
                   { label: t.telemetry.pickupPresetMod, val: 75 },
@@ -313,10 +287,10 @@ export const TelemetryInputScreen: React.FC<TelemetryInputScreenProps> = ({
                     key={preset.val}
                     type="button"
                     onClick={() => setDailyPickups(preset.val)}
-                    className={`border py-1 text-[11px] ${
+                    className={`rounded-xl border py-1.5 text-[12px] font-bold ${
                       dailyPickups === preset.val
-                        ? 'border-ink bg-elevated font-semibold text-ink'
-                        : 'border-hairline text-muted'
+                        ? 'border-accent bg-accentSoft text-accent'
+                        : 'border-hairline bg-surface text-muted'
                     }`}
                   >
                     {preset.label}
@@ -325,13 +299,11 @@ export const TelemetryInputScreen: React.FC<TelemetryInputScreenProps> = ({
               </div>
             </div>
 
-            {/* Post-23:00 Nocturnal Exposure */}
+            {/* Post-23:00 */}
             <div>
-              <div className="flex justify-between text-xs">
-                <span className="font-medium text-muted">
-                  {t.telemetry.post2300Label}
-                </span>
-                <span className="clinical-metric font-semibold text-ink">
+              <div className="flex items-center justify-between text-[13.5px]">
+                <span className="font-bold text-ink">{t.telemetry.post2300Label}</span>
+                <span className="clinical-metric rounded-lg bg-elevated px-2.5 py-0.5 font-bold text-ink">
                   {post2300Minutes} {t.common.minUnit}
                 </span>
               </div>
@@ -342,45 +314,42 @@ export const TelemetryInputScreen: React.FC<TelemetryInputScreenProps> = ({
                 step={5}
                 value={post2300Minutes}
                 onChange={(e) => setPost2300Minutes(Number(e.target.value))}
-                className="mt-1.5 w-full accent-ink"
+                className="mt-1.5 w-full accent-accent"
               />
             </div>
-
-            {normalized.autoAdjustedTotal && (
-              <p className="border border-hairline bg-elevated p-2.5 text-[11px] text-muted">
-                {t.telemetry.autoAdjustedNotice}
-              </p>
-            )}
           </div>
         )}
 
-        {/* Live Telemetry Preview */}
-        <div className="mt-4 border border-hairline bg-elevated p-3.5">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-muted">
+        {/* Live Telemetry Summary Card */}
+        <div className="mt-3 rounded-2xl border border-hairline bg-card p-3.5 shadow-sm">
+          <div className="text-[13px] font-bold text-muted">
             {t.telemetry.livePreviewTitle}
           </div>
-          <div className="mt-2 flex items-center justify-between text-xs">
-            <span className="text-muted">{t.telemetry.ucwPreviewLabel}</span>
+          <div className="mt-1.5 flex items-center justify-between text-[14px]">
+            <span className="font-semibold text-ink">{t.telemetry.ucwPreviewLabel}</span>
             <span
-              className={`clinical-metric font-semibold ${
-                liveComputed.ucwMinutes < 12 ? 'text-deviation' : 'text-ink'
+              className={`clinical-metric font-extrabold ${
+                liveComputed.ucwMinutes < 12 ? 'text-deviation' : 'text-optimal'
               }`}
             >
               {liveComputed.ucwMinutes.toFixed(1)} {t.common.minUnit}
             </span>
           </div>
-          <div className="mt-1 flex items-center justify-between text-xs">
-            <span className="text-muted">{t.telemetry.vrrPreviewLabel}</span>
-            <span className="clinical-metric font-semibold text-ink">
-              {(liveComputed.vrr * 100).toFixed(1)}%
+          <div className="mt-1 flex items-center justify-between text-[14px]">
+            <span className="font-semibold text-ink">{t.telemetry.vrrPreviewLabel}</span>
+            <span className="clinical-metric font-extrabold text-ink">
+              {(liveComputed.vrr * 100).toFixed(0)}%
             </span>
           </div>
         </div>
 
-        <p className="mt-2.5 text-[11px] text-muted">{t.telemetry.privacyNote}</p>
+        <p className="mt-2 inline-flex items-center gap-1.5 text-[12px] font-semibold text-muted">
+          <ShieldCheck className="h-3.5 w-3.5 text-optimal" />
+          <span>{t.telemetry.privacyNote}</span>
+        </p>
       </div>
 
-      <footer className="mt-4 space-y-2">
+      <footer className="mt-3 space-y-2">
         <button
           type="button"
           onClick={() => {
@@ -391,9 +360,10 @@ export const TelemetryInputScreen: React.FC<TelemetryInputScreenProps> = ({
               detectedOs
             );
           }}
-          className="w-full bg-actionFill py-4 text-xs font-semibold uppercase tracking-wider text-actionText"
+          className="primary-cta flex w-full items-center justify-center gap-2 py-4 text-[16px] font-extrabold"
         >
-          {t.telemetry.synthesizeBtn} →
+          <span>{t.telemetry.synthesizeBtn}</span>
+          <ArrowRight className="h-5 w-5" />
         </button>
 
         <button
@@ -401,7 +371,7 @@ export const TelemetryInputScreen: React.FC<TelemetryInputScreenProps> = ({
           onClick={() => {
             onSubmitTelemetry('SKIPPED', null, null);
           }}
-          className="w-full py-2.5 text-center text-xs font-medium text-muted underline underline-offset-4 hover:text-ink"
+          className="w-full rounded-2xl border border-hairline bg-card py-3 text-center text-[13.5px] font-bold text-ink shadow-sm"
         >
           {t.telemetry.skipTelemetryBtn}
         </button>

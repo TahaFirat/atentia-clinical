@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { ArrowLeft, Check } from 'lucide-react';
 import { useI18n } from '../i18n/I18nProvider';
 import { triggerSelectionHaptic } from '../services/hapticsService';
 import type {
@@ -64,7 +65,7 @@ export const PsychometricScaleScreen: React.FC<PsychometricScaleScreenProps> = (
           Q6_RES: updated.Q6_RES ?? 2,
         });
       }
-    }, 160);
+    }, 180);
   };
 
   return (
@@ -75,37 +76,46 @@ export const PsychometricScaleScreen: React.FC<PsychometricScaleScreenProps> = (
             <button
               type="button"
               onClick={() => setIndex((prev) => Math.max(0, prev - 1))}
-              className="clinical-metric text-xs font-semibold uppercase tracking-wider text-muted hover:text-ink"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-hairline bg-card px-3 py-1.5 text-[13px] font-bold text-ink shadow-sm"
             >
-              ← {t.psychometrics.prevButton}
+              <ArrowLeft className="h-4 w-4" />
+              <span>{t.psychometrics.prevButton}</span>
             </button>
           ) : (
-            <span className="clinical-metric text-xs text-muted">ATENTIA</span>
+            <span className="rounded-full bg-accentSoft px-3.5 py-1.5 text-xs font-bold text-accent">
+              {t.psychometrics.questionCounter}
+            </span>
           )}
 
-          <span className="clinical-metric text-xs font-semibold uppercase tracking-wider text-muted">
-            {t.psychometrics.questionCounter} {index + 1}/{QUESTION_ORDER.length}
+          <span className="clinical-metric rounded-full bg-card px-3.5 py-1.5 text-xs font-bold text-ink shadow-sm">
+            {index + 1} / {QUESTION_ORDER.length}
           </span>
         </div>
 
-        <div className="h-[2px] w-full bg-hairline">
+        <div className="h-2.5 w-full overflow-hidden rounded-full bg-elevated">
           <div
-            className="clinical-transition h-full bg-ink"
+            className="clinical-transition h-full rounded-full bg-accent"
             style={{ width: `${progressPercent}%` }}
           />
         </div>
       </header>
 
-      <main className="my-auto py-8">
-        <div className="text-[11px] font-semibold uppercase tracking-wider text-muted">
-          {t.psychometrics.timeframeLabel}
+      <main className="my-auto py-5">
+        <div className="app-card p-5">
+          <div className="text-[13px] font-bold text-accent">
+            {t.psychometrics.timeframeLabel}
+          </div>
+
+          <h1 className="mt-2 text-[19px] font-extrabold leading-snug tracking-tight text-ink">
+            {t.psychometrics.questions[currentQuestionId]}
+          </h1>
+
+          <p className="mt-2 text-[13px] font-medium text-muted">
+            {t.psychometrics.helperNote}
+          </p>
         </div>
 
-        <h1 className="mt-3 text-[18px] font-semibold leading-snug tracking-tight text-ink">
-          {t.psychometrics.questions[currentQuestionId]}
-        </h1>
-
-        <div className="mt-7 space-y-2">
+        <div className="mt-4 space-y-2.5">
           {optionLabels.map((opt) => {
             const selected = answers[currentQuestionId] === opt.val;
             return (
@@ -113,21 +123,29 @@ export const PsychometricScaleScreen: React.FC<PsychometricScaleScreenProps> = (
                 key={opt.val}
                 type="button"
                 onClick={() => handleSelectOption(opt.val)}
-                className={`clinical-transition flex w-full items-center gap-3.5 border px-4 py-3.5 text-left text-sm ${
+                className={`clinical-transition flex w-full items-center justify-between rounded-2xl border px-4 py-4 text-left text-[15px] ${
                   selected
-                    ? 'border-ink bg-elevated font-semibold text-ink'
-                    : 'border-hairline bg-surface font-normal text-ink hover:border-ink'
+                    ? 'border-2 border-accent bg-accentSoft font-extrabold text-accent shadow-sm'
+                    : 'border-hairline bg-card font-semibold text-ink shadow-sm hover:border-accent'
                 }`}
               >
-                <span className="clinical-metric text-xs text-muted">[{opt.val}]</span>
                 <span>{opt.label}</span>
+                <span
+                  className={`flex h-6 w-6 items-center justify-center rounded-full border ${
+                    selected
+                      ? 'border-accent bg-accent text-white'
+                      : 'border-hairline bg-surface'
+                  }`}
+                >
+                  {selected && <Check className="h-3.5 w-3.5" />}
+                </span>
               </button>
             );
           })}
         </div>
       </main>
 
-      <footer className="h-4" />
+      <footer className="h-2" />
     </div>
   );
 };
