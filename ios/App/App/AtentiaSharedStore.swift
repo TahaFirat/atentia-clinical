@@ -252,13 +252,20 @@ enum AtentiaSharedStore {
             : ShieldSettings.ActivityCategoryPolicy.specific(selection.categoryTokens)
     }
 
+    private static func clearShieldSettings(on store: ManagedSettingsStore) {
+        store.shield.applications = nil
+        store.shield.applicationCategories = nil
+        store.shield.webDomains = nil
+        store.shield.webDomainCategories = nil
+    }
+
     static func clearSessionShield() {
         if #available(iOS 16.0, *) {
             sessionStore().clearAllSettings()
         } else {
             let state = readState()
             if state.activeScheduleIds.isEmpty {
-                ManagedSettingsStore().clearAllSettings()
+                clearShieldSettings(on: ManagedSettingsStore())
             }
         }
     }
@@ -271,7 +278,7 @@ enum AtentiaSharedStore {
             let hasOtherSchedules = state.activeScheduleIds.contains { $0 != scheduleId }
             let hasActiveSession = state.activeSession?.active == true
             if !hasOtherSchedules && !hasActiveSession {
-                ManagedSettingsStore().clearAllSettings()
+                clearShieldSettings(on: ManagedSettingsStore())
             }
         }
     }
