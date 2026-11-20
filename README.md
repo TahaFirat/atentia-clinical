@@ -4,6 +4,18 @@
 
 ---
 
+## Mimari Dokümantasyon Dizini (`00`–`13`)
+
+- **Temel Sistem & Kronometri (`00`–`09`):** `00_MASTER_SINGLE_SHOT_TASK_PROMPT.md` ... `09_WINDOWS_TO_APPSTORE_CONNECT_AUTONOMOUS_PIPELINE.md`
+- **V6 Mükemmel Sadelik & Kullanıcı Yaşam Döngüsü (`docs/`):**
+  - `docs/10_MARKET_RESEARCH_AND_UX_BENCHMARK.md` — Rakip UX analizi (*Elevate, Headspace, Calm, Opal, One Sec, Endel, Apple Health*) ve 5 sadelik ilkesi
+  - `docs/11_USER_LIFECYCLE_NEW_VS_RETURNING_SPEC.md` — Yeni kullanıcı vs. eski (dönen) kullanıcı ayrımı ve akıllı açılış yönlendirmesi (`resolveInitialAppRoute`)
+  - `docs/12_AT_A_GLANCE_UI_SIMPLICITY_AND_5_TABS_SPEC.md` — Tek bakışta anlaşılır 5 sekme mimarisi ve yalın dil sözlüğü
+  - `docs/13_IMPLEMENTATION_AND_VERIFICATION_PLAN.md` — Dosya bazlı uygulama ve doğrulama matrisi
+  - `docs/DEVICE_VERIFICATION_CHECKLIST.md` — Fiziksel iOS (`FamilyControls`) ve Android (`UsageStatsManager`) doğrulama rehberi
+
+---
+
 ## Mimari ve Teknoloji Yığını
 
 - **Çekirdek:** `React 19` + `Vite 6` + `TypeScript 5.8 (strict)` + `Tailwind CSS`

@@ -71,9 +71,7 @@ export default defineTests([
         }
 
         await page.reload();
-        await page.waitForFn(() => (document.body?.innerText || '').trim().length > 0);
-        await page.clickText(/(Return to Shield|Open Daily Focus Arena)/i);
-        await page.waitForSelector('nav');
+        await page.waitForSelector('nav', { timeoutMs: 10_000 });
         await goToDashboardTab(page, 'SHIELD');
 
         const keys = await readStorageKeysSnapshot(page);
@@ -674,9 +672,7 @@ export default defineTests([
         await goToDashboardTab(page, 'SETTINGS');
         await page.clickText(/Türkçe/i);
         await page.reload();
-        await page.waitForFn(() => (document.body?.innerText || '').trim().length > 0);
-        await page.clickText(/(Return to Shield|Kalkan & Günlük|Open Daily Focus Arena|Günlük Antrenman Arenasına Dön)/i);
-        await page.waitForSelector('nav');
+        await page.waitForSelector('nav', { timeoutMs: 10_000 });
         await goToDashboardTab(page, 'SHIELD');
         const trTxt = await page.evalJs(() => document.body?.innerText || '');
         assertMatch(trTxt, /Sabah|Derin Çalışma/i, 'Schedule title not localized in TR after reload');
@@ -707,9 +703,7 @@ export default defineTests([
         await page.clickText(/Save & Continue/i);
         await page.waitForSelector('nav');
         await page.reload();
-        await page.waitForFn(() => (document.body?.innerText || '').trim().length > 0);
-        await page.clickText(/(Return to Shield|Open Daily Focus Arena)/i);
-        await page.waitForSelector('nav');
+        await page.waitForSelector('nav', { timeoutMs: 10_000 });
         await goToDashboardTab(page, 'RCI_CHART');
         const statsTxt = await page.evalJs(() => document.body?.innerText || '');
         assertIncludes(statsTxt, 'Cascade Sort (Speed)', 'COLOR_CASCADE missing from Stats log after reload');

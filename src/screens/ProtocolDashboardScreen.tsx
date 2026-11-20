@@ -1,25 +1,42 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Preferences } from '@capacitor/preferences';
 import {
-  Activity,
   ArrowRight,
   Bell,
   BookOpen,
+  Brain,
+  Briefcase,
   CalendarCheck,
   Check,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
   Clock,
+  Compass,
   Crown,
   ExternalLink,
   FileText,
+  Filter,
   Gamepad2,
+  Globe,
+  GraduationCap,
+  Grid3X3,
   HelpCircle,
+  KeyRound,
+  Layers,
+  LayoutGrid,
   Moon,
+  Palette,
   Play,
+  Radar,
   RefreshCw,
+  Route,
+  Scale,
+  ScanSearch,
+  Shield,
   ShieldCheck,
+  Shuffle,
+  Sparkles,
   Sun,
   Timer,
   Trash2,
@@ -27,6 +44,8 @@ import {
   User,
   Volume2,
   VolumeX,
+  Waypoints,
+  Wind,
   Zap,
 } from 'lucide-react';
 import { LEGAL_URLS, openExternalLegalUrl } from '../constants/legalUrls';
@@ -51,6 +70,7 @@ import {
   getDayCompletedGameIds,
   resolveDefaultViewingDay,
 } from '../protocol/protocolDaysLogic';
+import { getTimeOfDayGreeting } from '../protocol/userLifecycle';
 import {
   billingService,
   type CachedEntitlementState,
@@ -88,6 +108,28 @@ type DailySaveGoalMinutes = 60 | 90 | 120;
 
 const PREF_DAILY_SAVE_GOAL_KEY = 'atentia_daily_save_goal_min_v1';
 const FREE_DAILY_GAME_IDS = new Set<ArenaGameId>(['SCHULTE_GRID', 'FOCUS_STUDIO']);
+
+const ARENA_GAME_ICONS: Record<
+  ArenaGameId,
+  React.ComponentType<{ className?: string }>
+> = {
+  SCHULTE_GRID: Grid3X3,
+  STROOP_CLASH: Palette,
+  MEMORY_MATRIX: LayoutGrid,
+  SEQUENCE_TRAIL: Route,
+  FLANKER_SWARM: Compass,
+  ODD_ONE_OUT: ScanSearch,
+  SYMBOL_SNAP: Layers,
+  IMPULSE_SHIELD: Shield,
+  TWIN_FINDER: Sparkles,
+  MIND_SCALE: Scale,
+  RULE_SHIFTER: Shuffle,
+  PATH_FINDER: Waypoints,
+  COLOR_CASCADE: Filter,
+  DIGIT_SPAN: KeyRound,
+  PERIPHERAL_RADAR: Radar,
+  FOCUS_STUDIO: Wind,
+};
 
 interface ProtocolDashboardScreenProps {
   profile: UserProfileRecord;
@@ -265,6 +307,11 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
     [dailyWorkout, completedGameIds]
   );
 
+  const nextIncompleteSlot = useMemo(
+    () => dailyWorkout.find((slot) => !completedGameIds.has(slot.gameId)) ?? null,
+    [dailyWorkout, completedGameIds]
+  );
+
   const completedProtocolDaysCount = useMemo(
     () => protocolDays.filter((d) => d.isCompleted).length,
     [protocolDays]
@@ -303,7 +350,7 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
   const windowStartDay = Math.min(15, Math.max(1, viewingDay - 3));
   const dayChain = Array.from({ length: 7 }, (_, i) => windowStartDay + i);
 
-  // Membership status badge logic
+  // Membership status label
   const isInThreeDayTrial = useMemo(() => {
     if (!hasProEntitlement || !entitlementDetails?.expirationDateIso) {
       return false;
@@ -325,6 +372,17 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
       : isTr
         ? 'Atentia Pro Aktif'
         : 'Atentia Pro Active';
+
+  const personalGreeting = getTimeOfDayGreeting(
+    locale,
+    new Date().getHours(),
+    profile.displayName
+  );
+
+  const scoreDeltaFromBaseline =
+    baselineSession && latestSession && sessions.length >= 2
+      ? latestSession.compositeCii - baselineSession.compositeCii
+      : null;
 
   const handleSelectDailySaveGoal = async (minutes: DailySaveGoalMinutes) => {
     void triggerSelectionHaptic();
@@ -374,6 +432,38 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
     (g) => categoryFilter === 'ALL' || g.category === categoryFilter
   );
 
+  const goalOptions: ReadonlyArray<{
+    key: UserFocusGoalKey;
+    tr: string;
+    en: string;
+    Icon: React.ComponentType<{ className?: string }>;
+  }> = [
+    {
+      key: 'STUDY_EXAM',
+      tr: 'Sınav & Ders',
+      en: 'Study & Exams',
+      Icon: GraduationCap,
+    },
+    {
+      key: 'WORK_PRODUCTIVITY',
+      tr: 'İş Verimliliği',
+      en: 'Work Productivity',
+      Icon: Briefcase,
+    },
+    {
+      key: 'REDUCE_SCROLLING',
+      tr: 'Sosyal Medya Kalkanı',
+      en: 'Social Media Shield',
+      Icon: ShieldCheck,
+    },
+    {
+      key: 'SHARP_MEMORY',
+      tr: 'Güçlü Hafıza',
+      en: 'Sharp Memory',
+      Icon: Brain,
+    },
+  ];
+
   return (
     <div className="min-h-[100dvh] bg-surface text-ink">
       {/* Scrollable Main Container with generous bottom clearance for Fixed 5-Tab Navbar */}
@@ -382,7 +472,7 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
         style={{ paddingTop: 'max(18px, env(safe-area-inset-top))' }}
       >
         {/* =================================================================
-         * TAB 1: KALKAN / SHIELD (OS-LEVEL FOCUS SHIELD HUB)
+         * TAB 1: KALKAN / SHIELD (AT-A-GLANCE FOCUS SHIELD HUB)
          * =============================================================== */}
         {activeTab === 'SHIELD' && (
           <FocusShieldHub
@@ -397,94 +487,80 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
         )}
 
         {/* =================================================================
-         * TAB 2: BUGÜN / TODAY (CLINICAL HERO + 21-DAY PROTOCOL + TRAINING + BEHAVIORAL TASK)
+         * TAB 2: BUGÜN / TODAY (PERSONAL GREETING + 3-GLANCE STATS + HERO WORKOUT)
          * =============================================================== */}
         {activeTab === 'PROTOCOL' && (
-          <div className="space-y-4">
-            {/* Clinical Hero Status Card */}
-            <header className="clinical-hero-surface p-5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-extrabold text-sky-200">
+          <div className="space-y-3.5">
+            {/* 1. Personal Returning-User Header + Compact 7-Day Strip */}
+            <header className="clinical-hero-surface p-4">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <h1 className="truncate text-[20px] font-extrabold tracking-tight text-white">
+                    {personalGreeting}
+                  </h1>
+                  <p className="mt-0.5 text-xs font-medium text-slate-300">
+                    {scoreDeltaFromBaseline !== null && scoreDeltaFromBaseline > 0
+                      ? isTr
+                        ? `İlk ölçüme göre +${scoreDeltaFromBaseline} odak puanı ilerleme`
+                        : `+${scoreDeltaFromBaseline} Focus Score gain since your first check`
+                      : isTr
+                        ? `Odak alanın: ${t.report.axisNames[primaryAxis]}`
+                        : `Priority skill: ${t.report.axisNames[primaryAxis]}`}
+                  </p>
+                </div>
+
+                <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-extrabold text-sky-200">
                   <CalendarCheck className="h-3.5 w-3.5" />
                   <span>
-                    {t.protocol.dayHeaderPrefix} {viewingDay} / 21 ·{' '}
-                    {activeCatalogEntry.phaseLabel[locale]}
-                  </span>
-                </span>
-
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-400/15 px-3 py-1 text-xs font-extrabold text-emerald-200">
-                  <ShieldCheck className="h-3.5 w-3.5" />
-                  <span>
-                    {formatDurationSummary(focusMetrics.verifiedFocusSecondsToday, locale)}
+                    {t.protocol.dayHeaderPrefix} {viewingDay} / 21
                   </span>
                 </span>
               </div>
 
-              <div className="mt-4 flex items-end justify-between gap-3">
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-xs font-bold text-slate-300">
-                    {profile.displayName
-                      ? `${isTr ? 'Hoş geldin,' : 'Welcome,'} ${profile.displayName}`
-                      : isTr
-                        ? 'Bilişsel Bütünlük Endeksi (CII)'
-                        : 'Cognitive Integrity Index (CII)'}
+              {/* At-a-Glance 3-Stat Row */}
+              <div className="mt-3.5 grid grid-cols-3 gap-2">
+                <div className="rounded-2xl border border-white/10 bg-white/[0.07] p-2.5">
+                  <div className="text-[10.5px] font-bold text-slate-300">
+                    {isTr ? 'Odak Puanı' : 'Focus Score'}
                   </div>
                   {assessmentSummary ? (
-                    <div className="clinical-metric mt-0.5 text-[34px] font-extrabold leading-none text-white">
+                    <div className="clinical-metric mt-0.5 text-[18px] font-extrabold text-white">
                       {assessmentSummary.ciiScore}
-                      <span className="text-base font-bold text-slate-300"> / 100</span>
+                      <span className="text-xs font-bold text-slate-300">/100</span>
                     </div>
                   ) : (
-                    <div className="mt-1">
-                      <div className="text-[15px] font-extrabold text-white">
-                        {isTr ? 'Henüz bazal ölçüm yok' : 'No baseline assessment yet'}
-                      </div>
-                      <button
-                        type="button"
-                        onClick={onStartWeeklyRetest}
-                        className="mt-1.5 inline-flex items-center gap-1 rounded-xl bg-white/15 px-3 py-1.5 text-xs font-extrabold text-sky-200 hover:bg-white/20"
-                      >
-                        <Zap className="h-3.5 w-3.5" />
-                        <span>
-                          {isTr ? '75 sn Bazal Ölçümü Başlat' : 'Run 75s Baseline Calibration'}
-                        </span>
-                      </button>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={onStartWeeklyRetest}
+                      className="mt-0.5 inline-flex items-center gap-1 text-xs font-extrabold text-teal-300 hover:underline"
+                    >
+                      <Zap className="h-3.5 w-3.5" />
+                      <span>{isTr ? '75 sn Ölç' : '75s Test'}</span>
+                    </button>
                   )}
                 </div>
 
-                <div className="text-right">
-                  <div className="clinical-metric text-sm font-extrabold text-emerald-300">
-                    {completedProtocolDaysCount} / 21 {t.protocol.completedPercentSuffix}
+                <div className="rounded-2xl border border-white/10 bg-white/[0.07] p-2.5">
+                  <div className="text-[10.5px] font-bold text-slate-300">
+                    {isTr ? 'Bugün Kalkan' : 'Today Shield'}
                   </div>
-                  <div className="text-[11.5px] font-semibold text-slate-300">
-                    {t.report.axisNames[primaryAxis]}
+                  <div className="clinical-metric mt-0.5 text-[18px] font-extrabold text-emerald-300">
+                    {formatDurationSummary(focusMetrics.verifiedFocusSecondsToday, locale)}
+                  </div>
+                </div>
+
+                <div className="rounded-2xl border border-white/10 bg-white/[0.07] p-2.5">
+                  <div className="text-[10.5px] font-bold text-slate-300">
+                    {isTr ? 'Program' : 'Plan'}
+                  </div>
+                  <div className="clinical-metric mt-0.5 text-[14px] font-extrabold text-sky-200">
+                    {completedProtocolDaysCount} / 21 {t.protocol.completedPercentSuffix}
                   </div>
                 </div>
               </div>
 
-              <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-white/15">
-                <div
-                  className="h-full rounded-full bg-gradient-to-r from-sky-400 to-emerald-400"
-                  style={{
-                    width: `${Math.min(100, Math.max(4, (completedProtocolDaysCount / 21) * 100))}%`,
-                  }}
-                />
-              </div>
-            </header>
-
-            {/* 21-Day Protocol Day Selector */}
-            <section className="clinical-card p-4">
-              <div className="flex items-center justify-between">
-                <span className="text-[13.5px] font-extrabold text-ink">
-                  {t.protocol.daySelectorLabel}
-                </span>
-                <span className="clinical-badge">
-                  {t.protocol.dayHeaderPrefix} {viewingDay}
-                </span>
-              </div>
-
-              <div className="mt-2.5 grid grid-cols-7 gap-1.5">
+              {/* Integrated Compact 7-Day Selector Strip */}
+              <div className="mt-3 grid grid-cols-7 gap-1.5">
                 {dayChain.map((dNum) => {
                   const dayRow = protocolDays.find((d) => d.dayNumber === dNum);
                   const isDone = Boolean(dayRow?.isCompleted);
@@ -497,39 +573,39 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
                         void triggerSelectionHaptic();
                         setViewingDay(dNum);
                       }}
-                      className={`clinical-metric flex flex-col items-center justify-center rounded-xl border py-2 text-xs font-extrabold transition-all ${
+                      className={`clinical-metric flex flex-col items-center justify-center rounded-xl border py-1.5 text-xs font-extrabold transition-all ${
                         isCurrent
-                          ? 'border-accent bg-actionFill text-white shadow-sm'
+                          ? 'border-teal-300 bg-white text-slate-900 shadow-sm'
                           : isDone
-                            ? 'border-optimal bg-optimalSoft text-optimal'
-                            : 'border-hairline bg-surface text-ink'
+                            ? 'border-emerald-400/40 bg-emerald-400/20 text-emerald-200'
+                            : 'border-white/12 bg-white/[0.06] text-slate-200 hover:bg-white/15'
                       }`}
                     >
                       <span>{dNum}</span>
                       {isDone ? (
                         <Check className="mt-0.5 h-3 w-3" />
                       ) : (
-                        <span className="mt-0.5 h-1.5 w-1.5 rounded-full bg-current opacity-50" />
+                        <span className="mt-0.5 h-1 w-1 rounded-full bg-current opacity-60" />
                       )}
                     </button>
                   );
                 })}
               </div>
-            </section>
+            </header>
 
-            {/* Step 1: Daily 3-Drill Clinical Training */}
+            {/* 2. Primary Focus Card: Today's 3-Minute Brain Workout */}
             <section className="clinical-card p-4">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <div>
                   <h2 className="text-[16px] font-extrabold text-ink">
                     {isTr
-                      ? `1. Adım: Günlük Dikkat Antrenmanı (${completedSlotsCount}/3)`
-                      : `Step 1: Daily Attention Drills (${completedSlotsCount}/3)`}
+                      ? `Günün Zihin Antrenmanı (${completedSlotsCount}/3)`
+                      : `Today’s Brain Workout (${completedSlotsCount}/3)`}
                   </h2>
-                  <p className="text-xs font-semibold text-muted">
+                  <p className="text-xs font-medium text-muted">
                     {isTr
-                      ? 'Zayıf bilişsel eksenine göre seçilen 3 bilimsel egzersiz'
-                      : '3 scientific drills calibrated to your priority cognitive axis'}
+                      ? 'Yaklaşık 3 dakika · Sana özel seçilen 3 kısa egzersiz'
+                      : 'About 3 minutes · 3 quick exercises tailored to you'}
                   </p>
                 </div>
 
@@ -539,16 +615,17 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
                     void triggerSelectionHaptic();
                     setMixSeed((s) => s + 1);
                   }}
-                  className="inline-flex items-center gap-1 rounded-xl bg-accentSoft px-3 py-1.5 text-xs font-extrabold text-accent"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-accentSoft px-3 py-1.5 text-xs font-extrabold text-accent"
                 >
                   <RefreshCw className="h-3.5 w-3.5" />
                   <span>{isTr ? 'Karıştır' : 'Shuffle'}</span>
                 </button>
               </div>
 
-              <div className="mt-3.5 space-y-2.5">
+              <div className="mt-3 space-y-2">
                 {dailyWorkout.map((slot, idx) => {
                   const meta = getGameById(slot.gameId);
+                  const GameIcon = ARENA_GAME_ICONS[slot.gameId];
                   const isDone = completedGameIds.has(slot.gameId);
                   const lockedPro =
                     !hasProEntitlement &&
@@ -558,34 +635,32 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
                   return (
                     <div
                       key={`${slot.gameId}-${slot.variantSeed}`}
-                      className="flex items-center justify-between gap-3 rounded-2xl border border-hairline bg-surface p-3.5"
+                      className="flex items-center justify-between gap-3 rounded-2xl border border-hairline bg-surface p-3"
                     >
-                      <div className="flex items-center gap-3">
+                      <div className="flex min-w-0 items-center gap-3">
                         <div
-                          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-white shadow-sm"
+                          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white shadow-sm"
                           style={{ backgroundColor: meta.accentHex }}
                         >
                           {isDone ? (
-                            <CheckCircle2 className="h-6 w-6" />
+                            <CheckCircle2 className="h-5 w-5" />
                           ) : (
-                            <span className="clinical-metric text-[15px] font-extrabold">
-                              {idx + 1}
-                            </span>
+                            <GameIcon className="h-5 w-5" />
                           )}
                         </div>
-                        <div>
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-[15px] font-extrabold text-ink">
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="truncate text-[14.5px] font-extrabold text-ink">
                               {meta.title[locale]}
                             </span>
                             {isDone && (
-                              <span className="clinical-badge clinical-badge-teal !py-0 !text-[10.5px]">
+                              <span className="clinical-badge clinical-badge-teal !py-0 !text-[10px]">
                                 {t.protocol.completedBadge}
                               </span>
                             )}
                           </div>
-                          <div className="mt-0.5 text-xs font-semibold text-muted">
-                            ✦ {slot.variantLabel[locale]} · {meta.durationLabel[locale]}
+                          <div className="mt-0.5 truncate text-xs font-medium text-muted">
+                            {slot.variantLabel[locale]} · {meta.durationLabel[locale]}
                           </div>
                         </div>
                       </div>
@@ -599,7 +674,7 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
                             slot.slotIndex
                           )
                         }
-                        className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2.5 text-xs font-extrabold shadow-sm transition-transform active:scale-95 ${
+                        className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold shadow-sm transition-transform active:scale-95 ${
                           isDone
                             ? 'bg-optimalSoft text-optimal'
                             : lockedPro
@@ -631,16 +706,122 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
                   );
                 })}
               </div>
+
+              {/* 1-Tap Hero Action for Next Incomplete Drill */}
+              {nextIncompleteSlot ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleLaunchGame(
+                      nextIncompleteSlot.gameId,
+                      nextIncompleteSlot.variantSeed,
+                      nextIncompleteSlot.slotIndex
+                    )
+                  }
+                  className="clinical-cta mt-3 flex w-full items-center justify-center gap-2 py-3.5 text-[14.5px] font-extrabold"
+                >
+                  <Play className="h-4 w-4 fill-current" />
+                  <span>
+                    {isTr ? 'Sıradaki Egzersizi Başlat' : 'Start Next Exercise'}
+                  </span>
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+              ) : (
+                <div className="mt-3 flex items-center justify-center gap-2 rounded-2xl bg-optimalSoft px-3.5 py-2.5 text-xs font-extrabold text-optimal">
+                  <CheckCircle2 className="h-4 w-4" />
+                  <span>
+                    {isTr
+                      ? 'Bugünkü 3 zihin egzersizi tamamlandı'
+                      : 'All 3 daily brain exercises completed'}
+                  </span>
+                </div>
+              )}
             </section>
 
-            {/* Step 2: 21-Day Behavioral Task Card (Persisted via protocolDays + onToggleBehavioralTask) */}
+            {/* 3. Sleek Quick Focus Shield Bar (Calm card — does not compete with Hero) */}
+            <section className="clinical-card p-4">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-optimalSoft text-optimal">
+                    <ShieldCheck className="h-4 w-4" />
+                  </div>
+                  <div>
+                    <h2 className="text-[14.5px] font-extrabold text-ink">
+                      {isTr ? 'Hızlı Odak Kalkanı' : 'Quick Focus Shield'}
+                    </h2>
+                    <p className="text-xs font-medium text-muted">
+                      {focusShieldState.activeSession
+                        ? isTr
+                          ? 'Odak oturumu şu an çalışıyor'
+                          : 'Focus session is currently active'
+                        : isTr
+                          ? 'Dikkat dağıtan uygulamaları kilitle veya kısa mola başlat'
+                          : 'Block distracting apps or start a mindful 20m break'}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {socialBreakEndMs ? (
+                <div className="mt-3 flex items-center justify-between rounded-2xl border border-optimal/30 bg-optimalSoft px-4 py-2.5 text-optimal">
+                  <div className="flex items-center gap-2 text-xs font-extrabold">
+                    <Timer className="h-4 w-4" />
+                    <span>
+                      {isTr ? 'Hızlı Odak Molası Aktif:' : 'Quick Focus Break:'}
+                    </span>
+                  </div>
+                  <span className="clinical-metric text-[16px] font-extrabold">
+                    {String(Math.floor(socialBreakRemSec / 60)).padStart(2, '0')}:
+                    {String(socialBreakRemSec % 60).padStart(2, '0')}
+                  </span>
+                </div>
+              ) : (
+                <div className="mt-3 grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void triggerSelectionHaptic();
+                      setActiveTab('SHIELD');
+                    }}
+                    className="flex items-center justify-center gap-1.5 rounded-xl bg-actionFill py-2.5 text-xs font-extrabold text-white shadow-sm"
+                  >
+                    <ShieldCheck className="h-4 w-4" />
+                    <span>
+                      {focusShieldState.activeSession
+                        ? isTr
+                          ? 'Aktif Kalkanı Gör'
+                          : 'View Active Shield'
+                        : isTr
+                          ? 'Kalkanı Aç'
+                          : 'Open Shield'}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void triggerSelectionHaptic();
+                      setSocialBreakEndMs(Date.now() + 20 * 60 * 1000);
+                      setSocialBreakRemSec(20 * 60);
+                      void scheduleSocialBreakCompletionAlert(20, locale);
+                    }}
+                    className="flex items-center justify-center gap-1.5 rounded-xl border border-hairline bg-surface py-2.5 text-xs font-extrabold text-ink hover:border-accent"
+                  >
+                    <Timer className="h-4 w-4 text-accent" />
+                    <span>{isTr ? '20 dk Hızlı Mola' : '20m Quick Break'}</span>
+                  </button>
+                </div>
+              )}
+            </section>
+
+            {/* 4. Plain-Language Daily Mindful Habit */}
             <section className="clinical-card space-y-3 p-4">
               <div className="flex items-center justify-between gap-2">
-                <h2 className="text-[15.5px] font-extrabold text-ink">
+                <h2 className="text-[15px] font-extrabold text-ink">
                   {t.protocol.todayFrictionSection}
                 </h2>
-                <span className="clinical-badge">
-                  {activeCatalogEntry.citationShort}
+                <span className="text-xs font-bold text-muted">
+                  {t.protocol.dayHeaderPrefix} {viewingDay}
                 </span>
               </div>
 
@@ -681,102 +862,35 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
                     <span>
                       {activeProtocolDay?.retestCompleted
                         ? isTr
-                          ? 'Haftalık RCI Tamamlandı'
-                          : 'Weekly RCI Done'
+                          ? 'Haftalık Ölçüm Tamamlandı'
+                          : 'Weekly Check Done'
                         : t.protocol.launchWeeklyRetestBtn}
                     </span>
                   </button>
                 )}
               </div>
             </section>
-
-            {/* Quick Link to OS Focus Shield + Instant 20m Scroll Break */}
-            <section className="clinical-hero-surface p-4">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <ShieldCheck className="h-5 w-5 text-emerald-300" />
-                  <h2 className="text-[15.5px] font-extrabold text-white">
-                    {isTr
-                      ? 'OS Uygulama Kalkanı & 40Hz Odak'
-                      : 'OS App Shield & 40Hz Focus Hub'}
-                  </h2>
-                </div>
-                <span className="clinical-metric rounded-full bg-emerald-400/20 px-2.5 py-0.5 text-[11px] font-extrabold text-emerald-200">
-                  {formatDurationSummary(focusMetrics.verifiedFocusSecondsToday, locale)} ·{' '}
-                  {focusMetrics.blockedAttemptsToday} {isTr ? 'engel' : 'blocks'}
-                </span>
-              </div>
-
-              <p className="mt-1.5 text-[13px] font-medium leading-relaxed text-slate-300">
-                {isTr
-                  ? 'Instagram, TikTok ve Shorts için OS düzeyinde engelleme, Katı Mod, otomatik programlar ve 40Hz Gamma akustik modülasyonu.'
-                  : 'Native OS-level blocking for Instagram, TikTok & Shorts, Strict Mode lock, automated schedules, and 40Hz Gamma acoustic modulation.'}
-              </p>
-
-              {socialBreakEndMs ? (
-                <div className="mt-3 flex items-center justify-between rounded-2xl border border-emerald-400/30 bg-emerald-400/15 px-4 py-3 text-emerald-300">
-                  <div className="flex items-center gap-2 text-xs font-extrabold">
-                    <Timer className="h-4 w-4" />
-                    <span>
-                      {isTr ? 'Hızlı Odak Molası Aktif:' : 'Quick Focus Break:'}
-                    </span>
-                  </div>
-                  <span className="clinical-metric text-[17px] font-extrabold">
-                    {String(Math.floor(socialBreakRemSec / 60)).padStart(2, '0')}:
-                    {String(socialBreakRemSec % 60).padStart(2, '0')}
-                  </span>
-                </div>
-              ) : (
-                <div className="mt-3 grid grid-cols-2 gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      void triggerSelectionHaptic();
-                      setActiveTab('SHIELD');
-                    }}
-                    className="clinical-cta flex items-center justify-center gap-1.5 py-3 text-xs font-extrabold"
-                  >
-                    <ShieldCheck className="h-4 w-4" />
-                    <span>{isTr ? 'Kalkan Merkezini Aç' : 'Open Shield Hub'}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      void triggerSelectionHaptic();
-                      setSocialBreakEndMs(Date.now() + 20 * 60 * 1000);
-                      setSocialBreakRemSec(20 * 60);
-                      void scheduleSocialBreakCompletionAlert(20, locale);
-                    }}
-                    className="flex items-center justify-center gap-1.5 rounded-xl border border-white/20 bg-white/10 py-3 text-xs font-extrabold text-white transition-colors hover:bg-white/15"
-                  >
-                    <Timer className="h-4 w-4 text-sky-300" />
-                    <span>{isTr ? '20 dk Hızlı Mola' : '20m Quick Break'}</span>
-                  </button>
-                </div>
-              )}
-            </section>
           </div>
         )}
 
         {/* =================================================================
-         * TAB 3: EGZERSİZLER / TRAININGS (16 CLINICAL ATTENTION TRAININGS)
+         * TAB 3: OYUNLAR / GAMES (16 DISTINCT-ICON BRAIN TRAININGS)
          * =============================================================== */}
         {activeTab === 'EXERCISES' && (
-          <div className="space-y-4">
+          <div className="space-y-3.5">
             <header>
               <div className="flex items-center justify-between">
-                <h1 className="text-[23px] font-extrabold tracking-tight text-ink">
-                  {isTr ? 'Bilişsel Odak Egzersizleri' : 'Cognitive Focus Trainings'}
+                <h1 className="text-[22px] font-extrabold tracking-tight text-ink">
+                  {isTr ? 'Zihin Egzersizleri' : 'Brain Trainings'}
                 </h1>
                 <span className="clinical-badge">
-                  {isTr ? '16 Klinik Egzersiz' : '16 Clinical Trainings'}
+                  {isTr ? '16 Egzersiz' : '16 Trainings'}
                 </span>
               </div>
-              <p className="mt-1 text-[13.5px] font-medium text-muted">
+              <p className="mt-1 text-[13px] font-medium text-muted">
                 {isTr
-                  ? 'Her egzersiz görsel dikkat, dürtü freni, çalışma belleği ve zihinsel esnekliği prosedürel olarak çalıştırır.'
-                  : 'Procedural clinical drills targeting visual scanning, impulse braking, working memory, and rule flexibility.'}
+                  ? 'Dikkat, hafıza, tepki hızı ve zihinsel çeviklik için kısa günlük oyunlar.'
+                  : 'Short daily exercises for attention, memory, speed, and mental agility.'}
               </p>
 
               {/* Category Filter Pills */}
@@ -813,47 +927,41 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
               </div>
             </header>
 
-            <div className="space-y-3">
+            <div className="space-y-2.5">
               {filteredArenaGames.map((g, idx) => {
                 const lastAcc = latestAccuracyByGame.get(g.id);
+                const GameIcon = ARENA_GAME_ICONS[g.id];
                 const lockedPro =
                   !hasProEntitlement && !FREE_DAILY_GAME_IDS.has(g.id);
 
                 return (
-                  <div key={g.id} className="clinical-card p-4">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-start gap-3.5">
-                        <div
-                          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-white shadow-sm"
-                          style={{ backgroundColor: g.accentHex }}
-                        >
-                          <Activity className="h-6 w-6" />
+                  <div key={g.id} className="clinical-card p-3.5">
+                    <div className="flex items-start gap-3">
+                      <div
+                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-white shadow-sm"
+                        style={{ backgroundColor: g.accentHex }}
+                      >
+                        <GameIcon className="h-5 w-5" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center justify-between gap-1.5">
+                          <span className="text-[15.5px] font-extrabold text-ink">
+                            {g.title[locale]}
+                          </span>
+                          <span className="text-xs font-bold text-muted">
+                            {g.durationLabel[locale]}
+                          </span>
                         </div>
-                        <div>
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-[16px] font-extrabold text-ink">
-                              {g.title[locale]}
+                        <p className="mt-0.5 text-[12.5px] font-medium leading-snug text-muted">
+                          {g.tagline[locale]}
+                        </p>
+                        {lastAcc !== undefined && (
+                          <div className="mt-1.5">
+                            <span className="clinical-badge clinical-badge-teal !py-0 !text-[10.5px]">
+                              %{lastAcc} {isTr ? 'Son Doğruluk' : 'Last Score'}
                             </span>
-                            {lastAcc !== undefined && (
-                              <span className="clinical-badge clinical-badge-teal !py-0 !text-[11px]">
-                                %{lastAcc} {isTr ? 'Son Doğruluk' : 'Last Acc'}
-                              </span>
-                            )}
                           </div>
-                          <p className="mt-0.5 text-[13px] font-medium leading-snug text-muted">
-                            {g.tagline[locale]}
-                          </p>
-                          <div className="mt-2 flex flex-wrap gap-1.5">
-                            {g.mutatorBadges[locale].slice(0, 2).map((m, mIdx) => (
-                              <span
-                                key={mIdx}
-                                className="rounded-md bg-surface px-2 py-0.5 text-[11px] font-bold text-muted"
-                              >
-                                {m}
-                              </span>
-                            ))}
-                          </div>
-                        </div>
+                        )}
                       </div>
                     </div>
 
@@ -862,7 +970,7 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
                       onClick={() =>
                         handleLaunchGame(g.id, (Date.now() % 97) + idx)
                       }
-                      className={`mt-3.5 flex w-full items-center justify-center gap-2 rounded-2xl py-3 text-[14px] font-extrabold transition-all active:scale-[0.99] ${
+                      className={`mt-3 flex w-full items-center justify-center gap-2 rounded-2xl py-2.5 text-[13.5px] font-extrabold transition-all active:scale-[0.99] ${
                         lockedPro
                           ? 'bg-amber-500 text-white shadow-sm'
                           : 'bg-accentSoft text-accent hover:bg-actionFill hover:text-white'
@@ -880,7 +988,7 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
                       ) : (
                         <>
                           <Play className="h-4 w-4 fill-current" />
-                          <span>{isTr ? 'Başlat' : 'Start Training'}</span>
+                          <span>{isTr ? 'Eğitime Başla' : 'Start Training'}</span>
                         </>
                       )}
                     </button>
@@ -892,16 +1000,16 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
         )}
 
         {/* =================================================================
-         * TAB 4: GELİŞİM / STATS (AUTHENTIC SCIENTIFIC METRICS & RCI TRAJECTORY)
+         * TAB 4: GELİŞİM / STATS (PLAIN-LANGUAGE FOCUS SCORE + 4 SKILLS + CHART)
          * =============================================================== */}
         {activeTab === 'RCI_CHART' && (
-          <div className="space-y-4">
-            <header className="flex items-center justify-between">
+          <div className="space-y-3.5">
+            <header className="flex items-center justify-between gap-2">
               <div>
-                <h1 className="text-[23px] font-extrabold tracking-tight text-ink">
+                <h1 className="text-[22px] font-extrabold tracking-tight text-ink">
                   {t.protocol.rciView.title}
                 </h1>
-                <p className="mt-0.5 text-[13.5px] font-medium text-muted">
+                <p className="mt-0.5 text-[13px] font-medium text-muted">
                   {t.protocol.rciView.subtitle}
                 </p>
               </div>
@@ -911,32 +1019,32 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
                   onClick={onOpenLatestReport}
                   className="shrink-0 rounded-xl border border-hairline bg-card px-3 py-2 text-xs font-extrabold text-accent shadow-sm"
                 >
-                  {isTr ? 'Detaylı Karne' : 'Full Card'}
+                  {isTr ? 'Tam Karne' : 'Full Card'}
                 </button>
               )}
             </header>
 
-            {/* Primary Scientific KPI Grid (Zero fabricated fallbacks) */}
+            {/* 1. Primary 3-Card Summary (Plain Human Language) */}
             <div className="grid grid-cols-3 gap-2.5">
-              <div className="clinical-card p-3.5 text-center">
+              <div className="clinical-card p-3 text-center">
                 <div className="text-[11px] font-bold text-muted">
-                  {isTr ? 'CII Skoru' : 'CII Score'}
+                  {isTr ? 'Odak Puanı' : 'Focus Score'}
                 </div>
                 <div className="clinical-metric mt-1 text-[20px] font-extrabold text-accent">
                   {assessmentSummary ? `${assessmentSummary.ciiScore}` : '—'}
                 </div>
               </div>
-              <div className="clinical-card p-3.5 text-center">
+              <div className="clinical-card p-3 text-center">
                 <div className="text-[11px] font-bold text-muted">
-                  {isTr ? 'Medyan RT' : 'Median RT'}
+                  {isTr ? 'Tepki Hızı' : 'Reaction Speed'}
                 </div>
                 <div className="clinical-metric mt-1 text-[20px] font-extrabold text-optimal">
                   {assessmentSummary ? `${assessmentSummary.medianRtMs} ms` : '—'}
                 </div>
               </div>
-              <div className="clinical-card p-3.5 text-center">
+              <div className="clinical-card p-3 text-center">
                 <div className="text-[11px] font-bold text-muted">
-                  {isTr ? '7g Odak' : '7d Focus'}
+                  {isTr ? '7g Kalkan' : '7d Shield'}
                 </div>
                 <div className="clinical-metric mt-1 text-[20px] font-extrabold text-ink">
                   {formatDurationSummary(focusMetrics.verifiedFocusSeconds7d, locale)}
@@ -944,11 +1052,54 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
               </div>
             </div>
 
-            {/* Secondary Clinical Battery + Training Telemetry */}
-            <div className="clinical-card grid grid-cols-2 gap-3 p-4 text-xs">
+            {/* 2. 4 Core Focus Skills Directly Visible (No Hidden Sub-Screen Needed) */}
+            {latestSession && (
+              <section className="clinical-card space-y-2.5 p-4">
+                <div className="text-[14.5px] font-extrabold text-ink">
+                  {isTr ? '4 Temel Odak Becerin' : 'Your 4 Core Focus Skills'}
+                </div>
+                <div className="space-y-2.5">
+                  {[
+                    latestSession.report.axes.inhib,
+                    latestSession.report.axes.vigil,
+                    latestSession.report.axes.switchAxis,
+                    latestSession.report.axes.memory,
+                  ].map((ax) => {
+                    const strong = !ax.isDeviated && ax.finalScore >= 58;
+                    return (
+                      <div key={ax.key}>
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="font-bold text-ink">
+                            {t.report.axisNames[ax.key]}
+                          </span>
+                          <span className="clinical-metric font-extrabold text-ink">
+                            {ax.finalScore}/100
+                          </span>
+                        </div>
+                        <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-elevated">
+                          <div
+                            className={`h-full rounded-full ${
+                              strong
+                                ? 'bg-optimal'
+                                : ax.finalScore >= 40
+                                  ? 'bg-caution'
+                                  : 'bg-deviation'
+                            }`}
+                            style={{ width: `${Math.max(6, ax.finalScore)}%` }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+
+            {/* 3. Secondary Glance Metrics */}
+            <div className="clinical-card grid grid-cols-2 gap-3 p-3.5 text-xs">
               <div>
                 <div className="font-bold text-muted">
-                  {isTr ? 'SART Dürtü Hatası' : 'SART Commission Err'}
+                  {isTr ? 'Dürtü Kontrolü Hatası' : 'Impulse Mistakes'}
                 </div>
                 <div className="clinical-metric mt-0.5 text-sm font-extrabold text-ink">
                   {assessmentSummary
@@ -958,7 +1109,7 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
               </div>
               <div>
                 <div className="font-bold text-muted">
-                  {isTr ? 'Kural Geçiş Maliyeti' : 'Net Switch Cost'}
+                  {isTr ? 'Geçiş Hızı Farkı' : 'Switch Speed Cost'}
                 </div>
                 <div className="clinical-metric mt-0.5 text-sm font-extrabold text-ink">
                   {assessmentSummary ? `+${assessmentSummary.switchCostMs} ms` : '—'}
@@ -966,7 +1117,7 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
               </div>
               <div>
                 <div className="font-bold text-muted">
-                  {isTr ? 'Egzersiz Ort. Doğruluk' : 'Training Mean Acc'}
+                  {isTr ? 'Egzersiz Doğruluğu' : 'Training Accuracy'}
                 </div>
                 <div className="clinical-metric mt-0.5 text-sm font-extrabold text-optimal">
                   {meanExerciseAccuracy !== null
@@ -976,7 +1127,7 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
               </div>
               <div>
                 <div className="font-bold text-muted">
-                  {isTr ? 'Engellenen Girişimler' : 'Blocked Distractors'}
+                  {isTr ? 'Engellenen Girişim' : 'Blocked Attempts'}
                 </div>
                 <div className="clinical-metric mt-0.5 text-sm font-extrabold text-accent">
                   {focusMetrics.blockedAttemptsTotal}
@@ -984,19 +1135,19 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
               </div>
             </div>
 
-            {/* Trajectory Chart Card (Authentic Empty State when sessions.length === 0) */}
+            {/* 4. Progress Chart Card */}
             <div className="clinical-card p-4">
               {sessions.length === 0 ? (
-                <div className="space-y-3 py-4 text-center">
+                <div className="space-y-2.5 py-3 text-center">
                   <div className="text-[15px] font-extrabold text-ink">
                     {isTr
-                      ? 'Henüz Bazal Değerlendirme Yok'
-                      : 'No Baseline Assessment Yet'}
+                      ? 'Henüz Odak Ölçümü Yapılmadı'
+                      : 'No Focus Check Recorded Yet'}
                   </div>
                   <p className="text-xs font-medium leading-relaxed text-muted">
                     {isTr
-                      ? 'Uzunlamasına CII ve RCI eğrinizi başlatmak için 75 saniyelik psikofizik odak ölçümünü tamamlayın.'
-                      : 'Complete your 75-second psychophysical battery to establish your baseline CII score and longitudinal RCI curve.'}
+                      ? 'Başlangıç odak puanını ve kişisel gelişim grafiğini oluşturmak için 75 saniyelik ilk testi tamamla.'
+                      : 'Complete your 75-second focus check to see your starting Focus Score and progress chart.'}
                   </p>
                   <button
                     type="button"
@@ -1005,7 +1156,7 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
                   >
                     <Zap className="h-4 w-4" />
                     <span>
-                      {isTr ? '75 sn Bazal Testi Başlat' : 'Start 75s Baseline Test'}
+                      {isTr ? '75 sn İlk Ölçümü Başlat' : 'Start 75s Focus Check'}
                     </span>
                   </button>
                 </div>
@@ -1013,7 +1164,7 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
                 <>
                   {(() => {
                     const svgW = 340;
-                    const svgH = 190;
+                    const svgH = 185;
                     const padL = 36;
                     const padR = 18;
                     const padT = 20;
@@ -1166,16 +1317,16 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
               )}
             </div>
 
-            {/* Workout Log */}
+            {/* 5. Recent Trainings Log */}
             <div className="clinical-card p-4">
               <div className="text-[13.5px] font-extrabold text-ink">
-                {isTr ? 'Egzersiz Kayıt Defteri' : 'Recent Cognitive Training Log'}
+                {isTr ? 'Son Tamamlanan Egzersizler' : 'Recent Completed Trainings'}
               </div>
               {exerciseHistory.length === 0 ? (
-                <p className="mt-2 text-xs font-medium text-muted">
+                <p className="mt-1.5 text-xs font-medium text-muted">
                   {isTr
-                    ? 'Tamamladığın her egzersizin doğruluk ve süre kaydı burada listelenir.'
-                    : 'Every completed training session and accuracy score will appear here.'}
+                    ? 'Tamamladığın egzersizler ve doğruluk oranların burada görünür.'
+                    : 'Your completed exercises and accuracy scores appear here.'}
                 </p>
               ) : (
                 <div className="mt-2 divide-y divide-hairline text-[13.5px]">
@@ -1185,7 +1336,7 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
                     return (
                       <div
                         key={ex.id}
-                        className="flex items-center justify-between py-2.5"
+                        className="flex items-center justify-between py-2"
                       >
                         <span className="font-bold text-ink">{label}</span>
                         <span className="clinical-metric font-extrabold text-optimal">
@@ -1211,25 +1362,23 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
         )}
 
         {/* =================================================================
-         * TAB 5: PROFİL / PROFILE (ACCOUNT, CLINICAL SUMMARY & SUBSCRIPTION CENTER)
+         * TAB 5: PROFİL / PROFILE (ZERO-EMOJI CLEAN PROFILE, MEMBERSHIP & PREFS)
          * =============================================================== */}
         {activeTab === 'SETTINGS' && (
-          <div className="space-y-4">
+          <div className="space-y-3.5">
             <header>
-              <h1 className="text-[23px] font-extrabold tracking-tight text-ink">
-                {isTr
-                  ? 'Profil, Üyelik & İptal Merkezi'
-                  : 'Profile, Membership & Settings'}
+              <h1 className="text-[22px] font-extrabold tracking-tight text-ink">
+                {isTr ? 'Profil & Ayarlar' : 'Profile & Settings'}
               </h1>
               <p className="mt-0.5 text-[13px] font-medium text-muted">
                 {isTr
-                  ? 'Kişisel odak hedeflerin, şeffaf abonelik yönetimi ve uygulama tercihleri.'
-                  : 'Personal focus goals, transparent subscription controls, and preferences.'}
+                  ? 'Kişisel hedeflerin, şeffaf üyelik yönetimi ve uygulama tercihleri.'
+                  : 'Your focus goals, transparent membership controls, and preferences.'}
               </p>
             </header>
 
-            {/* 1. Personal Profile, Clinical Summary & Focus Goals Card */}
-            <section className="clinical-card space-y-4 p-4">
+            {/* 1. Personal Profile & Focus Goals Card */}
+            <section className="clinical-card space-y-3.5 p-4">
               <div className="flex items-center gap-3.5">
                 <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-600 to-teal-600 text-[20px] font-extrabold text-white shadow-md">
                   {(nameInput.trim()[0] ?? 'A').toUpperCase()}
@@ -1254,11 +1403,11 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
                 </div>
               </div>
 
-              {/* Clinical Longitudinal Summary Strip */}
+              {/* Clean Summary Strip */}
               <div className="grid grid-cols-3 gap-2 rounded-2xl bg-surface p-3 text-center">
                 <div>
                   <div className="text-[11px] font-bold text-muted">
-                    {isTr ? 'Son CII' : 'Latest CII'}
+                    {isTr ? 'Odak Puanı' : 'Focus Score'}
                   </div>
                   <div className="clinical-metric mt-0.5 text-[15px] font-extrabold text-accent">
                     {assessmentSummary ? `${assessmentSummary.ciiScore}/100` : '—'}
@@ -1266,7 +1415,7 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
                 </div>
                 <div className="border-x border-hairline px-1">
                   <div className="text-[11px] font-bold text-muted">
-                    {isTr ? '7g Odak' : '7d Focus'}
+                    {isTr ? '7g Kalkan' : '7d Shield'}
                   </div>
                   <div className="clinical-metric mt-0.5 truncate text-[15px] font-extrabold text-ink">
                     {formatDurationSummary(focusMetrics.verifiedFocusSeconds7d, locale)}
@@ -1274,7 +1423,7 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
                 </div>
                 <div>
                   <div className="text-[11px] font-bold text-muted">
-                    {isTr ? 'Protokol' : 'Protocol'}
+                    {isTr ? 'Program' : 'Plan'}
                   </div>
                   <div className="clinical-metric mt-0.5 text-[15px] font-extrabold text-optimal">
                     {completedProtocolDaysCount}/21
@@ -1282,12 +1431,12 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
                 </div>
               </div>
 
-              {/* Daily Time-Saving Goal (1 sa / 1.5 sa / 2 sa) */}
+              {/* Daily Time-Saving Goal */}
               <div>
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-muted">
                     {isTr
-                      ? 'Günlük Zaman Geri Kazanım Hedefi'
+                      ? 'Günlük Zaman Kazanım Hedefi'
                       : 'Daily Time-Saving Goal'}
                   </span>
                   <Clock className="h-3.5 w-3.5 text-optimal" />
@@ -1308,7 +1457,7 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
                         onClick={() => {
                           void handleSelectDailySaveGoal(opt.min);
                         }}
-                        className={`clinical-metric rounded-xl border py-2.5 text-xs font-extrabold transition-all ${
+                        className={`clinical-metric rounded-xl border py-2 text-xs font-extrabold transition-all ${
                           selected
                             ? 'border-optimal bg-optimal text-white shadow-sm'
                             : 'border-hairline bg-surface text-ink'
@@ -1321,38 +1470,16 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
                 </div>
               </div>
 
-              {/* Primary Focus Goal */}
+              {/* Primary Focus Goal (Vector Icons — Zero Emojis) */}
               <div>
                 <div className="text-xs font-bold text-muted">
                   {isTr ? 'Öncelikli Odak Hedefin' : 'Primary Focus Goal'}
                 </div>
                 <div className="mt-1.5 grid grid-cols-2 gap-2">
-                  {(
-                    [
-                      {
-                        key: 'STUDY_EXAM' as UserFocusGoalKey,
-                        tr: '📚 Sınav & Ders',
-                        en: '📚 Study & Exams',
-                      },
-                      {
-                        key: 'WORK_PRODUCTIVITY' as UserFocusGoalKey,
-                        tr: '💼 İş Verimliliği',
-                        en: '💼 Work Productivity',
-                      },
-                      {
-                        key: 'REDUCE_SCROLLING' as UserFocusGoalKey,
-                        tr: '🛡️ Sosyal Medya Kalkanı',
-                        en: '🛡️ Social Media Shield',
-                      },
-                      {
-                        key: 'SHARP_MEMORY' as UserFocusGoalKey,
-                        tr: '🧠 Güçlü Hafıza',
-                        en: '🧠 Sharp Memory',
-                      },
-                    ] as const
-                  ).map((goal) => {
+                  {goalOptions.map((goal) => {
                     const selected =
                       (profile.focusGoal ?? 'REDUCE_SCROLLING') === goal.key;
+                    const GoalIcon = goal.Icon;
                     return (
                       <button
                         key={goal.key}
@@ -1363,13 +1490,14 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
                             void onUpdateProfileFields({ focusGoal: goal.key });
                           }
                         }}
-                        className={`rounded-xl border px-3 py-2.5 text-left text-xs font-extrabold transition-all ${
+                        className={`flex items-center gap-2 rounded-xl border px-3 py-2.5 text-left text-xs font-extrabold transition-all ${
                           selected
                             ? 'border-accent bg-accentSoft text-accent'
                             : 'border-hairline bg-surface text-ink'
                         }`}
                       >
-                        {goal[locale]}
+                        <GoalIcon className="h-3.5 w-3.5 shrink-0" />
+                        <span className="truncate">{goal[locale]}</span>
                       </button>
                     );
                   })}
@@ -1407,8 +1535,8 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
               </div>
             </section>
 
-            {/* 2. Dedicated Prominent Subscription Management & Zero-Risk Cancellation Center */}
-            <section className="rounded-3xl border-2 border-accent/40 bg-card p-4 shadow-card space-y-3.5">
+            {/* 2. Prominent Subscription Management & Zero-Risk Cancellation Center */}
+            <section className="space-y-3 rounded-3xl border-2 border-accent/40 bg-card p-4 shadow-card">
               <div className="flex items-start justify-between gap-2">
                 <div className="flex items-center gap-2.5">
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-500">
@@ -1417,19 +1545,19 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
                   <div>
                     <div className="text-[15.5px] font-extrabold text-ink">
                       {isTr
-                        ? 'Abonelik Yönetimi & İptal Merkezi'
+                        ? 'Üyelik & Tek Dokunuşla İptal Merkezi'
                         : 'Subscription & Cancellation Center'}
                     </div>
                     <div className="text-xs font-semibold text-muted">
                       {isTr
-                        ? 'Şeffaf mağaza kontrolü · Sıfır sürpriz ödeme'
+                        ? 'Şeffaf mağaza kontrolü · Sıfır sürpriz ücret'
                         : '1-tap store management · Zero surprise charges'}
                     </div>
                   </div>
                 </div>
 
                 <span
-                  className={`shrink-0 rounded-full px-3 py-1 text-[11.5px] font-extrabold ${
+                  className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-extrabold ${
                     !hasProEntitlement
                       ? 'bg-amber-500/15 text-amber-600 dark:text-amber-300'
                       : isInThreeDayTrial
@@ -1445,8 +1573,8 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
                 {hasProEntitlement ? (
                   <span>
                     {isTr
-                      ? 'Tüm Pro özellikler (Uygulama Kalkanı, 40Hz Sesler ve 16 Zihin Oyunu) hesabında aktif. Planını dilediğin an aşağıdan yönetebilir veya tek dokunuşla iptal edebilirsin.'
-                      : 'All Pro features (App Shield, 40Hz Soundscapes & all 16 Brain Games) are active. Manage or cancel anytime below in one tap.'}
+                      ? 'Tüm Pro özellikler (Uygulama Kalkanı, Odak Sesleri ve 16 Zihin Egzersizi) hesabında açık. Planını dilediğin an aşağıdan yönetebilir veya tek dokunuşla iptal edebilirsin.'
+                      : 'All Pro features (App Shield, Focus Sounds & all 16 Brain Trainings) are active. Manage or cancel anytime below in one tap.'}
                   </span>
                 ) : (
                   <span>
@@ -1479,7 +1607,6 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
                   </button>
                 )}
 
-                {/* Prominent 1-Tap Store Manage / Cancel Button */}
                 <button
                   type="button"
                   onClick={() => {
@@ -1499,7 +1626,6 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
                   <ExternalLink className="h-4 w-4 shrink-0" />
                 </button>
 
-                {/* Expandable Zero-Risk Cancellation Guide */}
                 <div className="rounded-2xl border border-hairline bg-surface">
                   <button
                     type="button"
@@ -1524,13 +1650,12 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
                   {cancelGuideOpen && (
                     <div className="border-t border-hairline px-3.5 py-3 text-xs font-medium leading-relaxed text-muted">
                       {isTr
-                        ? 'Yukarıdaki "Aboneliği Yönet / Tek Dokunuşla İptal Et" butonuna dokunduğunda doğrudan Apple App Store veya Google Play resmi abonelik ekranın açılır ve üyeliğini 5 saniye içinde tek dokunuşla iptal edebilirsin. 3. gün sona ermeden iptal ettiğinde kartından 0 TL çekilir ve deneme süren bitene kadar tüm Pro özelliklerini kullanmaya devam edersin.'
-                        : 'Tapping "Manage Subscription / 1-Tap Cancel" above opens your official Apple App Store or Google Play subscriptions page, where you can cancel in 5 seconds with a single tap. Cancel anytime before Day 3 ends and you are charged $0.00 while keeping full Pro access until the trial expires.'}
+                        ? 'Yukarıdaki "Aboneliği Yönet / Tek Dokunuşla İptal Et" butonuna dokunduğunda doğrudan Apple App Store veya Google Play resmi abonelik ekranın açılır ve üyeliğini 5 saniye içinde tek dokunuşla iptal edebilirsin. 3. gün sona ermeden iptal ettiğinde kartından 0 TL çekilir.'
+                        : 'Tapping "Manage Subscription / 1-Tap Cancel" above opens your official Apple App Store or Google Play subscriptions page, where you can cancel in 5 seconds with a single tap. Cancel anytime before Day 3 ends and pay $0.00.'}
                     </div>
                   )}
                 </div>
 
-                {/* Restore Purchases Button */}
                 <button
                   type="button"
                   onClick={() => {
@@ -1551,8 +1676,8 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
               </div>
             </section>
 
-            {/* 3. App Preferences (Sound, Notifications, Dark Clinical / Light Theme, Language) */}
-            <section className="clinical-card space-y-4 p-4">
+            {/* 3. App Preferences, Scientific References & Data Privacy */}
+            <section className="clinical-card space-y-3.5 p-4">
               {/* Sound Effects Toggle */}
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
@@ -1562,13 +1687,13 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
                     <VolumeX className="h-5 w-5 text-muted" />
                   )}
                   <div>
-                    <div className="text-[14.5px] font-extrabold text-ink">
-                      {isTr ? 'Egzersiz Ses Efektleri' : 'Training Sound Effects'}
+                    <div className="text-[14px] font-extrabold text-ink">
+                      {isTr ? 'Ses Efektleri' : 'Sound Effects'}
                     </div>
                     <div className="text-xs font-medium text-muted">
                       {isTr
-                        ? 'Dokunma tınıları ve tamamlama akorları'
-                        : 'Tactile hit chimes and completion chords'}
+                        ? 'Egzersiz geri bildirim sesleri'
+                        : 'Subtle exercise feedback chimes'}
                     </div>
                   </div>
                 </div>
@@ -1589,20 +1714,18 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
                 </button>
               </div>
 
-              {/* Smart Focus & Shield Reminders */}
+              {/* Reminders */}
               <div className="flex items-center justify-between border-t border-hairline pt-3.5">
                 <div className="flex items-center gap-2.5">
                   <Bell className="h-5 w-5 text-accent" />
                   <div>
-                    <div className="text-[14.5px] font-extrabold text-ink">
-                      {isTr
-                        ? 'Akıllı Odak & Kalkan Bildirimleri'
-                        : 'Smart Focus & Shield Reminders'}
+                    <div className="text-[14px] font-extrabold text-ink">
+                      {isTr ? 'Günlük Odak Hatırlatıcıları' : 'Daily Focus Reminders'}
                     </div>
                     <div className="text-xs font-medium text-muted">
                       {isTr
-                        ? '09:30 · 13:15 · 17:45 · 22:30 nazik odak uyarıları'
-                        : '09:30 · 13:15 · 17:45 · 22:30 gentle reminders'}
+                        ? 'Nazik antrenman ve odak hatırlatmaları'
+                        : 'Gentle daily training & focus nudges'}
                     </div>
                   </div>
                 </div>
@@ -1635,10 +1758,10 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
                 </button>
               </div>
 
-              {/* Theme Selector: Dark Clinical vs Light */}
+              {/* Theme Selector */}
               <div className="border-t border-hairline pt-3.5">
                 <div className="text-xs font-bold text-muted">
-                  {isTr ? 'Görünüm Teması' : 'Appearance Theme'}
+                  {t.protocol.settings.themeLabel}
                 </div>
                 <div className="mt-1.5 grid grid-cols-2 gap-2">
                   <button
@@ -1654,7 +1777,7 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
                     }`}
                   >
                     <Moon className="h-3.5 w-3.5" />
-                    <span>{isTr ? 'Koyu Klinik' : 'Dark Mode'}</span>
+                    <span>{t.protocol.settings.themeDark}</span>
                   </button>
 
                   <button
@@ -1670,12 +1793,12 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
                     }`}
                   >
                     <Sun className="h-3.5 w-3.5" />
-                    <span>{isTr ? 'Aydınlık' : 'Light Mode'}</span>
+                    <span>{t.protocol.settings.themeLight}</span>
                   </button>
                 </div>
               </div>
 
-              {/* Language Selector: TR / EN */}
+              {/* Language Selector (Clean Globe Icon — Zero Flag Emojis) */}
               <div className="border-t border-hairline pt-3.5">
                 <div className="text-xs font-bold text-muted">
                   {t.protocol.settings.languageLabel}
@@ -1687,13 +1810,14 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
                       void triggerSelectionHaptic();
                       void setLocale('tr');
                     }}
-                    className={`rounded-xl border py-2.5 text-xs font-extrabold transition-all ${
+                    className={`inline-flex items-center justify-center gap-1.5 rounded-xl border py-2.5 text-xs font-extrabold transition-all ${
                       locale === 'tr'
                         ? 'border-accent bg-actionFill text-white shadow-sm'
                         : 'border-hairline bg-surface text-ink'
                     }`}
                   >
-                    🇹🇷 Türkçe (TR)
+                    <Globe className="h-3.5 w-3.5" />
+                    <span>Türkçe (TR)</span>
                   </button>
 
                   <button
@@ -1702,81 +1826,86 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
                       void triggerSelectionHaptic();
                       void setLocale('en');
                     }}
-                    className={`rounded-xl border py-2.5 text-xs font-extrabold transition-all ${
+                    className={`inline-flex items-center justify-center gap-1.5 rounded-xl border py-2.5 text-xs font-extrabold transition-all ${
                       locale === 'en'
                         ? 'border-accent bg-actionFill text-white shadow-sm'
                         : 'border-hairline bg-surface text-ink'
                     }`}
                   >
-                    🇬🇧 English (EN)
+                    <Globe className="h-3.5 w-3.5" />
+                    <span>English (EN)</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Links */}
+              <div className="space-y-2 border-t border-hairline pt-3.5">
+                <button
+                  type="button"
+                  onClick={onOpenLatestReport}
+                  className="flex w-full items-center justify-between rounded-xl bg-surface px-3.5 py-3 text-[13px] font-bold text-ink"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <FileText className="h-4 w-4 text-accent" />
+                    {latestSession
+                      ? t.protocol.settings.viewLatestReportBtn
+                      : isTr
+                        ? 'İlk 75 sn Odak Ölçümünü Yap'
+                        : 'Take Initial 75s Focus Check'}
+                  </span>
+                  <ArrowRight className="h-4 w-4 text-muted" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setMethodologyOpen(true)}
+                  className="flex w-full items-center justify-between rounded-xl bg-surface px-3.5 py-3 text-[13px] font-bold text-ink"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <BookOpen className="h-4 w-4 text-accent" />
+                    {t.protocol.settings.methodologyBtn}
+                  </span>
+                  <ArrowRight className="h-4 w-4 text-muted" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    void openExternalLegalUrl(LEGAL_URLS.support);
+                  }}
+                  className="flex w-full items-center justify-between rounded-xl bg-surface px-3.5 py-3 text-[13px] font-bold text-ink"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <HelpCircle className="h-4 w-4 text-accent" />
+                    {isTr ? 'Destek ve İletişim' : 'Help & Support'}
+                  </span>
+                  <ExternalLink className="h-4 w-4 text-muted" />
+                </button>
+
+                <div className="grid grid-cols-2 gap-2 pt-0.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void openExternalLegalUrl(LEGAL_URLS.termsOfUse);
+                    }}
+                    className="rounded-xl border border-hairline bg-surface py-2.5 text-xs font-bold text-muted hover:text-ink"
+                  >
+                    {t.paywall.termsLink}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void openExternalLegalUrl(LEGAL_URLS.privacyPolicy);
+                    }}
+                    className="rounded-xl border border-hairline bg-surface py-2.5 text-xs font-bold text-muted hover:text-ink"
+                  >
+                    {t.paywall.privacyLink}
                   </button>
                 </div>
               </div>
             </section>
 
-            {/* 4. 17 Scientific References, Latest Scorecard, Support & Legal */}
-            <section className="clinical-card space-y-2 p-4">
-              <button
-                type="button"
-                onClick={onOpenLatestReport}
-                className="flex w-full items-center justify-between rounded-xl bg-surface px-3.5 py-3 text-[13.5px] font-bold text-ink"
-              >
-                <span className="inline-flex items-center gap-2">
-                  <FileText className="h-4 w-4 text-accent" />
-                  {t.protocol.settings.viewLatestReportBtn}
-                </span>
-                <ArrowRight className="h-4 w-4 text-muted" />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setMethodologyOpen(true)}
-                className="flex w-full items-center justify-between rounded-xl bg-surface px-3.5 py-3 text-[13.5px] font-bold text-ink"
-              >
-                <span className="inline-flex items-center gap-2">
-                  <BookOpen className="h-4 w-4 text-accent" />
-                  {t.protocol.settings.methodologyBtn}
-                </span>
-                <ArrowRight className="h-4 w-4 text-muted" />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  void openExternalLegalUrl(LEGAL_URLS.support);
-                }}
-                className="flex w-full items-center justify-between rounded-xl bg-surface px-3.5 py-3 text-[13.5px] font-bold text-ink"
-              >
-                <span className="inline-flex items-center gap-2">
-                  <HelpCircle className="h-4 w-4 text-accent" />
-                  {isTr ? 'Destek ve İletişim' : 'Help & Support'}
-                </span>
-                <ExternalLink className="h-4 w-4 text-muted" />
-              </button>
-
-              <div className="grid grid-cols-2 gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    void openExternalLegalUrl(LEGAL_URLS.termsOfUse);
-                  }}
-                  className="rounded-xl border border-hairline bg-surface py-2.5 text-xs font-bold text-muted hover:text-ink"
-                >
-                  {t.paywall.termsLink}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    void openExternalLegalUrl(LEGAL_URLS.privacyPolicy);
-                  }}
-                  className="rounded-xl border border-hairline bg-surface py-2.5 text-xs font-bold text-muted hover:text-ink"
-                >
-                  {t.paywall.privacyLink}
-                </button>
-              </div>
-            </section>
-
-            {/* 5. Atomic Local Data Reset */}
+            {/* 4. Atomic Local Data Reset */}
             <section className="rounded-3xl border border-deviation/35 bg-deviationSoft p-4">
               <div className="flex items-center gap-2 text-[14px] font-extrabold text-deviation">
                 <Trash2 className="h-4 w-4" />

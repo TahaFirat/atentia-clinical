@@ -974,9 +974,7 @@ export default defineTests([
         const todayTxt = await page.evalJs(() => document.body?.innerText || '');
         assertNotMatch(todayTxt, /Welcome,\s*$/m, 'Broken trailing comma greeting with empty displayName');
         await page.reload();
-        await page.waitForText(/(Return to Shield|Open Daily Focus Arena)/i, { timeoutMs: 10_000 });
-        await page.clickText(/(Return to Shield|Open Daily Focus Arena)/i);
-        await page.waitForSelector('nav');
+        await page.waitForSelector('nav', { timeoutMs: 10_000 });
         await goToDashboardTab(page, 'SETTINGS');
         const badge = await page.evalJs(() => {
           const box = document.querySelector('section div.h-14.w-14');
@@ -1020,16 +1018,22 @@ export default defineTests([
     id: 'T2-F08-04',
     tier: 2,
     feature: 'F8',
-    title: 'Returning to WELCOME when protocol exists displays Resume Arena CTA and navigates to dashboard',
+    title: 'New user lands on Welcome with Skip option while returning user boots directly into Dashboard',
     needsBrowser: true,
     fn: async ({ baseUrl, browser }) => {
       const page = await openCleanPage(browser, baseUrl);
       try {
-        await seedBaselineAndOpenDashboard(page, { locale: 'en', tab: 'PROTOCOL' });
+        await toggleWelcomeLocale(page, 'en');
+        const hasNavInitially = await page.evalJs(() => Boolean(document.querySelector('nav')));
+        assertEqual(hasNavInitially, false, 'Brand-new user must start on WELCOME, not Dashboard');
+        await page.waitForText(/Skip for Now, Open App Directly/i);
+        await page.clickText(/Skip for Now, Open App Directly/i);
+        await page.waitForSelector('nav', { timeoutMs: 8000 });
+
         await page.reload();
-        await page.waitForText(/(Return to Shield|Open Daily Focus Arena)/i);
-        await page.clickText(/(Return to Shield|Open Daily Focus Arena)/i);
-        await page.waitForSelector('nav');
+        await page.waitForSelector('nav', { timeoutMs: 8000 });
+        const reloadTxt = await page.evalJs(() => document.body?.innerText || '');
+        assertNotMatch(reloadTxt, /Skip for Now, Open App Directly/i, 'Returning user should bypass WELCOME on reload');
         await assertZeroRuntimeErrors(page, 'T2-F08-04');
       } finally {
         await page.close();

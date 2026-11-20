@@ -101,12 +101,36 @@ export const TelemetryInputScreen: React.FC<TelemetryInputScreenProps> = ({
   };
 
   const isIosStyle = platform === 'ios' || platform === 'web';
+  const isTr = locale === 'tr';
+
+  const applyQuickScreenPreset = (preset: 'LIGHT' | 'MODERATE' | 'HEAVY') => {
+    void triggerSelectionHaptic();
+    if (preset === 'LIGHT') {
+      setDailyTotalMinutes(120);
+      setShortVideoMinutes(35);
+      setInfiniteSocialMinutes(25);
+      setDailyPickups(45);
+      setPost2300Minutes(10);
+    } else if (preset === 'MODERATE') {
+      setDailyTotalMinutes(240);
+      setShortVideoMinutes(85);
+      setInfiniteSocialMinutes(55);
+      setDailyPickups(95);
+      setPost2300Minutes(30);
+    } else {
+      setDailyTotalMinutes(390);
+      setShortVideoMinutes(160);
+      setInfiniteSocialMinutes(95);
+      setDailyPickups(150);
+      setPost2300Minutes(60);
+    }
+  };
 
   return (
     <div className="safe-screen mx-auto flex max-w-lg flex-col justify-between bg-surface text-ink">
       <div>
-        <header className="flex items-center justify-between pb-2">
-          <h1 className="text-[22px] font-extrabold tracking-tight text-ink">
+        <header className="flex items-center justify-between pb-1.5">
+          <h1 className="text-[21px] font-extrabold tracking-tight text-ink">
             {t.telemetry.sectionTitle}
           </h1>
           <span className="rounded-full bg-accentSoft px-3 py-1 text-xs font-bold text-accent">
@@ -114,12 +138,54 @@ export const TelemetryInputScreen: React.FC<TelemetryInputScreenProps> = ({
           </span>
         </header>
 
-        <p className="text-[14px] font-medium leading-relaxed text-muted">
+        <p className="text-[13.5px] font-medium leading-snug text-muted">
           {t.telemetry.sectionSubtitle}
         </p>
 
+        {/* 1-Tap Quick Screen Time Presets */}
+        <div className="mt-3 grid grid-cols-3 gap-2">
+          {(
+            [
+              {
+                id: 'LIGHT' as const,
+                min: 120,
+                label: isTr ? 'Az (~2 sa)' : 'Light (~2h)',
+              },
+              {
+                id: 'MODERATE' as const,
+                min: 240,
+                label: isTr ? 'Orta (~4 sa)' : 'Moderate (~4h)',
+              },
+              {
+                id: 'HEAVY' as const,
+                min: 390,
+                label: isTr ? 'Yoğun (6+ sa)' : 'Heavy (6h+)',
+              },
+            ] as const
+          ).map((p) => {
+            const active = mode === 'MANUAL' && dailyTotalMinutes === p.min;
+            return (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => {
+                  setMode('MANUAL');
+                  applyQuickScreenPreset(p.id);
+                }}
+                className={`rounded-xl border py-2 text-xs font-extrabold transition-all ${
+                  active
+                    ? 'border-accent bg-accentSoft text-accent shadow-sm'
+                    : 'border-hairline bg-card text-ink hover:border-accent/60'
+                }`}
+              >
+                {p.label}
+              </button>
+            );
+          })}
+        </div>
+
         {/* Segmented Mode Switcher */}
-        <div className="mt-3.5 grid grid-cols-2 gap-1.5 rounded-2xl border border-hairline bg-card p-1 shadow-sm">
+        <div className="mt-2.5 grid grid-cols-2 gap-1.5 rounded-2xl border border-hairline bg-card p-1 shadow-sm">
           <button
             type="button"
             onClick={() => {

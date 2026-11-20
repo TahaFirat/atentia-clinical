@@ -394,10 +394,8 @@ export async function seedCustomDashboardState(
   );
 
   await page.reload();
-  await page.waitForText(RESUME_ARENA_RX, { timeoutMs: 10_000 });
-  await page.clickText(RESUME_ARENA_RX);
-  await page.waitForSelector('nav');
-  if (tab && tab !== 'PROTOCOL') {
+  await page.waitForSelector('nav', { timeoutMs: 10_000 });
+  if (tab) {
     await goToDashboardTab(page, tab);
   }
 }

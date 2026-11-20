@@ -187,6 +187,7 @@ export interface UserProfileRecord {
   latestSessionId: string | null;
   createdAtIso: string;
   displayName?: string;
+  onboardingCompleted?: boolean;
   focusGoal?: UserFocusGoalKey;
   dailyTargetMinutes?: 5 | 10 | 15;
   soundEnabled?: boolean;

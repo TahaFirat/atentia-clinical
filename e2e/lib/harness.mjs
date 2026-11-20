@@ -447,10 +447,8 @@ export async function seedBaselineAndOpenDashboard(
   );
 
   await page.reload();
-  await page.waitForText(/(Return to Shield|Kalkan & Günlük|Open Daily Focus Arena|Odak Arenasını Aç)/i, { timeoutMs: 10_000 });
-  await page.clickText(/(Return to Shield|Kalkan & Günlük|Open Daily Focus Arena|Odak Arenasını Aç)/i);
-  await page.waitForSelector('nav');
-  if (tab && tab !== 'PROTOCOL') {
+  await page.waitForSelector('nav', { timeoutMs: 10_000 });
+  if (tab) {
     await goToDashboardTab(page, tab);
   }
 }

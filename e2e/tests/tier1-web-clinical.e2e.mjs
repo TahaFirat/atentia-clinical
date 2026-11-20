@@ -117,9 +117,7 @@ export default defineTests([
         await page.clickText(/(Start Focus Shield|Odak Kalkanını Başlat|Start Focus Block|Start Shield|Activate Shield)/i);
         await new Promise((r) => setTimeout(r, 250));
         await page.reload();
-        await page.waitForFn(() => (document.body?.innerText || '').trim().length > 0);
-        await page.clickText(/(Return to Shield|Kalkan & Günlük|Open Daily Focus Arena|Odak Arenasını Aç)/i);
-        await page.waitForSelector('nav');
+        await page.waitForSelector('nav', { timeoutMs: 10_000 });
         await goToDashboardTab(page, 'SHIELD');
 
         const keys = await readStorageKeysSnapshot(page);
@@ -952,9 +950,7 @@ export default defineTests([
         await goToDashboardTab(page, 'PROTOCOL');
         await goToDashboardTab(page, 'SHIELD');
         await page.reload();
-        await page.waitForText(/(Return to Shield|Kalkan & Günlük|Open Daily Focus Arena|Odak Arenasını Aç)/i, { timeoutMs: 10_000 });
-        await page.clickText(/(Return to Shield|Kalkan & Günlük|Open Daily Focus Arena|Odak Arenasını Aç)/i);
-        await page.waitForSelector('nav');
+        await page.waitForSelector('nav', { timeoutMs: 10_000 });
         await goToDashboardTab(page, 'SHIELD');
 
         const afterKeys = await readStorageKeysSnapshot(page);

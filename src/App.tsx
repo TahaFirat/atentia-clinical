@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { SplashScreen } from '@capacitor/splash-screen';
 import { Capacitor } from '@capacitor/core';
 import {
@@ -9,12 +9,14 @@ import {
 } from './db/database';
 import { buildFullCompositeReport } from './engine/math/compositeIndex';
 import { computePsychometricScores } from './engine/math/psychometrics';
+import { hydrateFocusShieldState } from './focus/focusShieldStore';
 import { I18nProvider, useI18n } from './i18n/I18nProvider';
 import { buildPersonalized21DayProtocol } from './protocol/personalizer';
 import {
   applyBehavioralTaskToggle,
   applyExerciseSessionCompletion,
 } from './protocol/protocolDaysLogic';
+import { resolveInitialAppRoute } from './protocol/userLifecycle';
 import { billingService } from './services/billingService';
 import { setChronometryHapticsLock } from './services/hapticsService';
 import { requestAndScheduleProtocolReminders } from './services/notificationScheduler';
@@ -28,7 +30,10 @@ import { PsychometricScaleScreen } from './screens/PsychometricScaleScreen';
 import { TelemetryInputScreen } from './screens/TelemetryInputScreen';
 import { TransparencyPaywallScreen } from './screens/TransparencyPaywallScreen';
 import { IntegrityReportScreen } from './screens/IntegrityReportScreen';
-import { ProtocolDashboardScreen } from './screens/ProtocolDashboardScreen';
+import {
+  ProtocolDashboardScreen,
+  type DashboardTab,
+} from './screens/ProtocolDashboardScreen';
 import {
   buildCaptureFixtureData,
   type CaptureSceneKey,
@@ -37,12 +42,28 @@ import type { ProspectiveMemoryResult, RawTrialRecord } from './types/battery';
 import type {
   AgeBracket,
   AssessmentSessionRecord,
+  CognitiveAxisKey,
   PsychometricResponses,
   TelemetryComputedResult,
   TelemetryInputData,
+  UserFocusGoalKey,
   UserProfileRecord,
 } from './types/scoring';
 import type { ExerciseSessionRecord, ProtocolDayRecord } from './types/protocol';
+
+function mapFocusGoalToDefaultAxis(goal?: UserFocusGoalKey): CognitiveAxisKey {
+  switch (goal) {
+    case 'SHARP_MEMORY':
+      return 'INTENTION_WORKING_MEMORY';
+    case 'STUDY_EXAM':
+      return 'VIGILANCE_STABILITY';
+    case 'WORK_PRODUCTIVITY':
+      return 'COGNITIVE_FLEXIBILITY';
+    case 'REDUCE_SCROLLING':
+    default:
+      return 'IMPULSE_INHIBITION';
+  }
+}
 
 type AppScreenId =
   | 'WELCOME'
@@ -85,7 +106,10 @@ const AppShell: React.FC = () => {
   const { locale, setLocale, t } = useI18n();
   const [bootstrapped, setBootstrapped] = useState(false);
   const [screen, setScreen] = useState<AppScreenId>('WELCOME');
+  const [initialDashboardTab, setInitialDashboardTab] =
+    useState<DashboardTab>('PROTOCOL');
   const [captureScene, setCaptureScene] = useState<CaptureSceneKey | null>(null);
+  const hasBootRoutedRef = useRef(false);
 
   const [profile, setProfile] = useState<UserProfileRecord | null>(null);
   const [sessions, setSessions] = useState<AssessmentSessionRecord[]>([]);
@@ -112,6 +136,13 @@ const AppShell: React.FC = () => {
     setProtocolDays(allProtocolDays);
     setExerciseHistory(allExercises);
     setHasProEntitlement(entitlement.isActive);
+    return {
+      prof,
+      allSessions,
+      allProtocolDays,
+      allExercises,
+      isProActive: entitlement.isActive,
+    };
   }, [locale]);
 
   useEffect(() => {
@@ -131,6 +162,7 @@ const AppShell: React.FC = () => {
           await setLocale(targetLang);
           const fixture = buildCaptureFixtureData(targetLang);
           if (!mounted) return;
+          hasBootRoutedRef.current = true;
           setProfile(fixture.profile);
           setSessions(fixture.sessions);
           setProtocolDays(fixture.protocolDays);
@@ -142,8 +174,25 @@ const AppShell: React.FC = () => {
         }
       }
 
-      await reloadLocalDatabaseState();
+      const [loaded, shieldState] = await Promise.all([
+        reloadLocalDatabaseState(),
+        hydrateFocusShieldState(),
+      ]);
       if (!mounted) return;
+
+      if (!hasBootRoutedRef.current) {
+        hasBootRoutedRef.current = true;
+        const bootDecision = resolveInitialAppRoute({
+          profile: loaded.prof,
+          sessionsCount: loaded.allSessions.length,
+          exerciseHistoryCount: loaded.allExercises.length,
+          shieldSessionsCount: shieldState.sessions.length,
+          hasActiveShieldSession: shieldState.activeSession !== null,
+        });
+        setInitialDashboardTab(bootDecision.initialDashboardTab);
+        setScreen(bootDecision.screen);
+      }
+
       setBootstrapped(true);
       if (Capacitor.isNativePlatform()) {
         void SplashScreen.hide().catch(() => undefined);
@@ -157,6 +206,35 @@ const AppShell: React.FC = () => {
   const handleSelectAgeBracket = async (next: AgeBracket) => {
     await db.userProfile.update(PRIMARY_PROFILE_ID, { ageBracket: next });
     setProfile((prev) => (prev ? { ...prev, ageBracket: next } : prev));
+  };
+
+  const handleSelectFocusGoal = async (goal: UserFocusGoalKey) => {
+    await db.userProfile.update(PRIMARY_PROFILE_ID, { focusGoal: goal });
+    setProfile((prev) => (prev ? { ...prev, focusGoal: goal } : prev));
+  };
+
+  const handleSkipOnboardingToApp = async () => {
+    if (!profile) return;
+    const nowEpoch = Date.now();
+    const defaultAxis =
+      profile.primaryWeakAxis ?? mapFocusGoalToDefaultAxis(profile.focusGoal);
+
+    await db.transaction('rw', [db.userProfile, db.protocolDays], async () => {
+      const existingCount = await db.protocolDays.count();
+      if (existingCount === 0) {
+        const personalizedDays = buildPersonalized21DayProtocol(defaultAxis);
+        await db.protocolDays.bulkPut(personalizedDays);
+      }
+      await db.userProfile.update(PRIMARY_PROFILE_ID, {
+        onboardingCompleted: true,
+        protocolStartedAtEpochMs: profile.protocolStartedAtEpochMs ?? nowEpoch,
+        primaryWeakAxis: defaultAxis,
+      });
+    });
+
+    await reloadLocalDatabaseState();
+    setInitialDashboardTab('PROTOCOL');
+    setScreen('PROTOCOL_DASHBOARD');
   };
 
   const handleStartNewAssessment = (
@@ -246,6 +324,7 @@ const AppShell: React.FC = () => {
         await db.assessmentSessions.put(sessionRecord);
 
         await db.userProfile.update(PRIMARY_PROFILE_ID, {
+          onboardingCompleted: true,
           baselineSessionId: profile.baselineSessionId ?? draft.sessionId,
           latestSessionId: draft.sessionId,
           primaryWeakAxis: profile.primaryWeakAxis ?? report.primaryWeakAxis,
@@ -291,29 +370,40 @@ const AppShell: React.FC = () => {
         await db.userProfile.update(PRIMARY_PROFILE_ID, { notificationsEnabled: true });
       }
     }
-    await reloadLocalDatabaseState();
-    setScreen('INTEGRITY_REPORT');
+    const loaded = await reloadLocalDatabaseState();
+    setScreen(loaded.allSessions.length > 0 ? 'INTEGRITY_REPORT' : 'PROTOCOL_DASHBOARD');
   };
 
   const handleStartOrOpenProtocol = async () => {
+    setInitialDashboardTab('PROTOCOL');
     if (profile && profile.protocolStartedAtEpochMs === null) {
       const granted = await requestAndScheduleProtocolReminders(t, false);
       await db.userProfile.update(PRIMARY_PROFILE_ID, {
+        onboardingCompleted: true,
         protocolStartedAtEpochMs: Date.now(),
         notificationsEnabled: granted,
       });
       await reloadLocalDatabaseState();
+      setScreen('PROTOCOL_DASHBOARD');
+      return;
     }
     setScreen('PROTOCOL_DASHBOARD');
+    if (profile && !profile.onboardingCompleted) {
+      void db.userProfile
+        .update(PRIMARY_PROFILE_ID, { onboardingCompleted: true })
+        .then(() => reloadLocalDatabaseState());
+    }
   };
 
   const handleContinueBasicFree = async () => {
-    if (profile && profile.protocolStartedAtEpochMs === null) {
+    if (profile) {
       await db.userProfile.update(PRIMARY_PROFILE_ID, {
-        protocolStartedAtEpochMs: Date.now(),
+        onboardingCompleted: true,
+        protocolStartedAtEpochMs: profile.protocolStartedAtEpochMs ?? Date.now(),
       });
       await reloadLocalDatabaseState();
     }
+    setInitialDashboardTab('PROTOCOL');
     setScreen('PROTOCOL_DASHBOARD');
   };
 
@@ -358,6 +448,7 @@ const AppShell: React.FC = () => {
     await wipeAllUserData();
     await billingService.clearLocalEntitlementCache();
     setBatteryReturnScreen('WELCOME');
+    setInitialDashboardTab('PROTOCOL');
     setDraft(createFreshDraft());
     await reloadLocalDatabaseState();
     setScreen('WELCOME');
@@ -373,11 +464,14 @@ const AppShell: React.FC = () => {
         <WelcomeScreen
           ageBracket={profile.ageBracket}
           onSelectAgeBracket={() => undefined}
+          focusGoal={profile.focusGoal}
+          onSelectFocusGoal={() => undefined}
           hasExistingReport={false}
           hasActiveProtocol={false}
           onStartAssessment={() => undefined}
           onOpenExistingReport={() => undefined}
           onOpenProtocolDashboard={() => undefined}
+          onSkipToApp={() => undefined}
         />
       );
     }
@@ -473,6 +567,10 @@ const AppShell: React.FC = () => {
           onSelectAgeBracket={(b) => {
             void handleSelectAgeBracket(b);
           }}
+          focusGoal={profile.focusGoal}
+          onSelectFocusGoal={(g) => {
+            void handleSelectFocusGoal(g);
+          }}
           hasExistingReport={Boolean(latestSession)}
           hasActiveProtocol={Boolean(profile.protocolStartedAtEpochMs !== null)}
           onStartAssessment={() => handleStartNewAssessment('WELCOME')}
@@ -481,6 +579,9 @@ const AppShell: React.FC = () => {
             setScreen(hasProEntitlement ? 'INTEGRITY_REPORT' : 'TRANSPARENCY_PAYWALL');
           }}
           onOpenProtocolDashboard={() => setScreen('PROTOCOL_DASHBOARD')}
+          onSkipToApp={() => {
+            void handleSkipOnboardingToApp();
+          }}
         />
       );
 
@@ -582,12 +683,9 @@ const AppShell: React.FC = () => {
       );
 
     case 'TRANSPARENCY_PAYWALL':
-      if (!latestSession) {
-        return null;
-      }
       return (
         <TransparencyPaywallScreen
-          report={latestSession.report}
+          report={latestSession?.report ?? null}
           onUnlocked={(usedTrial) => {
             void handlePaywallUnlocked(usedTrial);
           }}
@@ -620,13 +718,20 @@ const AppShell: React.FC = () => {
           sessions={sessions}
           exerciseHistory={exerciseHistory}
           hasProEntitlement={hasProEntitlement}
+          initialTab={initialDashboardTab}
           onEntitlementRestored={() => setHasProEntitlement(true)}
           onToggleBehavioralTask={handleToggleBehavioralTask}
           onCompleteExerciseSession={handleCompleteExerciseSession}
           onUpdateProfileFields={handleUpdateProfileFields}
           onOpenPaywall={() => setScreen('TRANSPARENCY_PAYWALL')}
           onStartWeeklyRetest={() => handleStartNewAssessment('PROTOCOL_DASHBOARD')}
-          onOpenLatestReport={() => setScreen('INTEGRITY_REPORT')}
+          onOpenLatestReport={() => {
+            if (latestSession) {
+              setScreen('INTEGRITY_REPORT');
+            } else {
+              handleStartNewAssessment('PROTOCOL_DASHBOARD');
+            }
+          }}
           onToggleNotificationsPref={handleToggleNotificationsPref}
           onWipeAllData={handleWipeAllData}
         />

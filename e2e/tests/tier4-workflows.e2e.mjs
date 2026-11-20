@@ -151,9 +151,7 @@ export default defineTests([
         await assertZeroOpalOrGamificationInDom(page);
 
         await page.reload();
-        await page.waitForText(/(Return to Shield|Open Daily Focus Arena)/i);
-        await page.clickText(/(Return to Shield|Open Daily Focus Arena)/i);
-        await page.waitForSelector('nav');
+        await page.waitForSelector('nav', { timeoutMs: 10_000 });
         const sessions = await readIndexedDbRecords(page, 'assessmentSessions');
         assertEqual(sessions.length, 1, 'Baseline assessment did not persist across reload');
         await assertZeroRuntimeErrors(page, 'T4-01');
@@ -205,8 +203,7 @@ export default defineTests([
         await page.waitForFn(
           () => document.documentElement.getAttribute('data-theme') === 'dark' && document.documentElement.lang === 'tr'
         );
-        await page.clickText(/(Kalkan & Günlük|Günlük Antrenman Arenasına Dön|Odak Arenasını Aç)/i);
-        await page.waitForSelector('nav');
+        await page.waitForSelector('nav', { timeoutMs: 10_000 });
 
         const bg = await page.getComputedStyles('body', ['background-color']);
         assertEqual(bg['background-color'], 'rgb(11, 18, 32)', 'Clinical Dark bg #0B1220 did not persist');
@@ -262,9 +259,7 @@ export default defineTests([
         await new Promise((r) => setTimeout(r, 1200));
 
         await page.reload();
-        await page.waitForText(/(Return to Shield|Open Daily Focus Arena)/i, { timeoutMs: 10_000 });
-        await page.clickText(/(Return to Shield|Open Daily Focus Arena)/i);
-        await page.waitForSelector('nav');
+        await page.waitForSelector('nav', { timeoutMs: 10_000 });
         await goToDashboardTab(page, 'SHIELD');
         await page.waitForText(/End Session/i, { timeoutMs: 4000 });
 
@@ -289,9 +284,7 @@ export default defineTests([
 
         // Reload again after stopping and assert verifiedFocusSeconds & sessions persisted in FocusShieldStore & UI
         await page.reload();
-        await page.waitForText(/(Return to Shield|Open Daily Focus Arena)/i, { timeoutMs: 10_000 });
-        await page.clickText(/(Return to Shield|Open Daily Focus Arena)/i);
-        await page.waitForSelector('nav');
+        await page.waitForSelector('nav', { timeoutMs: 10_000 });
         await goToDashboardTab(page, 'SHIELD');
 
         const keysAfterStop = await readStorageKeysSnapshot(page);
@@ -372,9 +365,7 @@ export default defineTests([
 
         await goToDashboardTab(page, 'RCI_CHART');
         await page.reload();
-        await page.waitForFn(() => (document.body?.innerText || '').trim().length > 0);
-        await page.clickText(/(Return to Shield|Open Daily Focus Arena)/i);
-        await page.waitForSelector('nav');
+        await page.waitForSelector('nav', { timeoutMs: 10_000 });
         await goToDashboardTab(page, 'RCI_CHART');
 
         const exRecords = await readIndexedDbRecords(page, 'exerciseSessions');
@@ -442,9 +433,7 @@ export default defineTests([
         await goToDashboardTab(page, 'RCI_CHART');
 
         await page.reload();
-        await page.waitForFn(() => (document.body?.innerText || '').trim().length > 0);
-        await page.clickText(/(Return to Shield|Open Daily Focus Arena)/i);
-        await page.waitForSelector('nav');
+        await page.waitForSelector('nav', { timeoutMs: 10_000 });
         await goToDashboardTab(page, 'RCI_CHART');
 
         const chart = await page.evalJs(() => ({

@@ -23,13 +23,13 @@ import { triggerSelectionHaptic } from '../services/hapticsService';
 import type { CompositeReport } from '../types/scoring';
 
 interface TransparencyPaywallScreenProps {
-  report: CompositeReport;
+  report?: CompositeReport | null;
   onUnlocked: (usedFreeTrial: boolean) => void;
   onContinueBasicFree?: () => void;
 }
 
 export const TransparencyPaywallScreen: React.FC<TransparencyPaywallScreenProps> = ({
-  report,
+  report = null,
   onUnlocked,
   onContinueBasicFree,
 }) => {
@@ -93,7 +93,7 @@ export const TransparencyPaywallScreen: React.FC<TransparencyPaywallScreenProps>
   return (
     <div className="min-h-[100dvh] bg-surface text-ink">
       <div className="safe-screen mx-auto flex max-w-lg flex-col justify-between">
-        <div className="space-y-3.5 pb-4">
+        <div className="space-y-2.5 pb-2">
           {/* Top Bar: Free Basic Dismiss (X) + Trial Badge + Restore */}
           <header className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
@@ -105,7 +105,7 @@ export const TransparencyPaywallScreen: React.FC<TransparencyPaywallScreenProps>
                     void triggerSelectionHaptic();
                     onContinueBasicFree();
                   }}
-                  className="flex h-9 w-9 items-center justify-center rounded-full border border-hairline bg-card text-muted transition-colors hover:text-ink"
+                  className="flex h-8 w-8 items-center justify-center rounded-full border border-hairline bg-card text-muted transition-colors hover:text-ink"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -130,96 +130,123 @@ export const TransparencyPaywallScreen: React.FC<TransparencyPaywallScreenProps>
             </button>
           </header>
 
-          {/* Clinical Hero Card */}
-          <section className="clinical-hero-surface relative overflow-hidden p-5">
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-teal-300/30 bg-teal-400/15 px-3 py-1 text-[11.5px] font-extrabold text-teal-200">
+          {/* Hero Card */}
+          <section className="clinical-hero-surface relative overflow-hidden p-4">
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-teal-300/30 bg-teal-400/15 px-2.5 py-0.5 text-[11px] font-extrabold text-teal-200">
               <Activity className="h-3.5 w-3.5" />
               <span>
                 {isTr
-                  ? 'OS Uygulama Kalkanı & Bilişsel Protokol'
-                  : 'OS App Shield & Cognitive Protocol'}
+                  ? 'Uygulama Kalkanı & Odak Merkezi'
+                  : 'App Shield & Focus Studio'}
               </span>
             </div>
 
-            <h1 className="mt-2.5 text-[22px] font-extrabold leading-[1.2] tracking-tight text-white">
-              {t.paywall.headline}
+            <h1 className="mt-2 text-[20px] font-extrabold leading-[1.2] tracking-tight text-white">
+              {report
+                ? t.paywall.headline
+                : isTr
+                  ? 'Tam Odak Gücünü Aç'
+                  : 'Unlock Your Full Focus Toolkit'}
             </h1>
-            <p className="mt-1.5 text-[13px] font-medium leading-relaxed text-slate-200">
-              {t.paywall.subheadline}
+            <p className="mt-1 text-[12.5px] font-medium leading-snug text-slate-200">
+              {report
+                ? t.paywall.subheadline
+                : isTr
+                  ? 'Uygulama Kalkanı, odak sesleri ve 16 bilimsel zihin egzersizinin tamamını 3 gün ücretsiz dene.'
+                  : 'Try OS App Shield, focus soundscapes, and all 16 brain trainings free for 3 days.'}
             </p>
 
-            {/* Personalized Assessment Snapshot Strip */}
-            <div className="mt-3.5 grid grid-cols-3 gap-2 rounded-2xl border border-white/10 bg-white/[0.06] p-3">
-              <div>
-                <div className="text-[10.5px] font-bold text-slate-300">
-                  {t.paywall.rawMedianLabel}
+            {/* Personalized Assessment Snapshot Strip (or 3-in-1 Summary when opened before assessment) */}
+            {report ? (
+              <div className="mt-2.5 grid grid-cols-3 gap-2 rounded-2xl border border-white/10 bg-white/[0.06] p-2.5">
+                <div>
+                  <div className="text-[10px] font-bold text-slate-300">
+                    {isTr ? 'Tepki Hızı' : 'Reaction Speed'}
+                  </div>
+                  <div className="clinical-metric mt-0.5 text-[16px] font-extrabold text-white">
+                    {report.rawMedianRtMs} ms
+                  </div>
                 </div>
-                <div className="clinical-metric mt-0.5 text-[17px] font-extrabold text-white">
-                  {report.rawMedianRtMs} ms
+                <div className="border-x border-white/10 px-2">
+                  <div className="text-[10px] font-bold text-slate-300">
+                    {isTr ? 'Odak Puanı' : 'Focus Score'}
+                  </div>
+                  <div className="clinical-metric mt-0.5 text-[16px] font-extrabold text-teal-300">
+                    {report.compositeCii}
+                    <span className="text-[10.5px] font-bold text-slate-300">/100</span>
+                  </div>
+                </div>
+                <div className="pl-0.5">
+                  <div className="text-[10px] font-bold text-slate-300">
+                    {isTr ? 'Geçiş Hızı' : 'Switch Speed'}
+                  </div>
+                  <div className="clinical-metric mt-0.5 text-[16px] font-extrabold text-sky-300">
+                    +{report.taskSwitch.netSwitchCostMs} ms
+                  </div>
                 </div>
               </div>
-              <div className="border-x border-white/10 px-2">
-                <div className="text-[10.5px] font-bold text-slate-300">
-                  {isTr ? 'CII Odak Skoru' : 'CII Score'}
+            ) : (
+              <div className="mt-2.5 grid grid-cols-3 gap-2 rounded-2xl border border-white/10 bg-white/[0.06] p-2.5 text-center">
+                <div>
+                  <div className="text-[10px] font-bold text-slate-300">
+                    {isTr ? 'Kalkan' : 'Shield'}
+                  </div>
+                  <div className="mt-0.5 text-[12.5px] font-extrabold text-white">
+                    {isTr ? 'OS Engelleme' : 'OS Blocking'}
+                  </div>
                 </div>
-                <div className="clinical-metric mt-0.5 text-[17px] font-extrabold text-teal-300">
-                  {report.compositeCii}
-                  <span className="text-[11px] font-bold text-slate-300">/100</span>
+                <div className="border-x border-white/10 px-1">
+                  <div className="text-[10px] font-bold text-slate-300">
+                    {isTr ? 'Odak Sesleri' : 'Soundscapes'}
+                  </div>
+                  <div className="mt-0.5 text-[12.5px] font-extrabold text-teal-300">
+                    40Hz & Akustik
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[10px] font-bold text-slate-300">
+                    {isTr ? 'Antrenman' : 'Trainings'}
+                  </div>
+                  <div className="mt-0.5 text-[12.5px] font-extrabold text-sky-300">
+                    {isTr ? '16 Egzersiz' : '16 Drills'}
+                  </div>
                 </div>
               </div>
-              <div className="pl-0.5">
-                <div className="text-[10.5px] font-bold text-slate-300">
-                  {isTr ? 'Geçiş Maliyeti' : 'Switch Cost'}
-                </div>
-                <div className="clinical-metric mt-0.5 text-[17px] font-extrabold text-sky-300">
-                  +{report.taskSwitch.netSwitchCostMs} ms
-                </div>
-              </div>
-            </div>
+            )}
           </section>
 
-          {/* Dual Value Pillars: (1) OS App Shield & 40Hz Audio + (2) 16 Clinical Trainings */}
-          <section className="grid grid-cols-1 gap-2.5">
-            <div className="clinical-card p-3.5">
-              <div className="flex items-start gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-optimalSoft text-optimal">
-                  <ShieldCheck className="h-5 w-5" />
+          {/* Compact Dual Value Pillars */}
+          <section className="grid grid-cols-2 gap-2">
+            <div className="clinical-card p-3">
+              <div className="flex items-center gap-2">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-optimalSoft text-optimal">
+                  <ShieldCheck className="h-4 w-4" />
                 </div>
-                <div className="flex-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[14px] font-extrabold text-ink">
-                      {isTr
-                        ? 'OS Uygulama Kalkanı, Programlar & 40Hz Ses Atmosferleri'
-                        : 'OS App Shield, Schedules & 40Hz Soundscapes'}
-                    </span>
-                  </div>
-                  <p className="mt-0.5 text-[12.5px] font-medium leading-snug text-muted">
-                    {isTr
-                      ? 'Instagram, TikTok ve Shorts için gerçek OS engelleme, Katı Mod, otomatik odak programları ve 40Hz Gamma / Kahverengi Gürültü sesleri.'
-                      : 'Native OS-level blocking for Instagram, TikTok & Shorts, Strict Mode lock, automated schedules & 40Hz Gamma acoustic modulation.'}
-                  </p>
-                </div>
+                <span className="text-[12.5px] font-extrabold leading-tight text-ink">
+                  {isTr ? 'Uygulama Kalkanı & Sesler' : 'App Shield & Focus Sounds'}
+                </span>
               </div>
+              <p className="mt-1.5 text-[11.5px] font-medium leading-snug text-muted">
+                {isTr
+                  ? 'Instagram, TikTok kilidi, Katı Mod ve odak sesleri.'
+                  : 'Lock Instagram & TikTok, Strict Mode, and 40Hz audio.'}
+              </p>
             </div>
 
-            <div className="clinical-card p-3.5">
-              <div className="flex items-start gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accentSoft text-accent">
-                  <Gamepad2 className="h-5 w-5" />
+            <div className="clinical-card p-3">
+              <div className="flex items-center gap-2">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-accentSoft text-accent">
+                  <Gamepad2 className="h-4 w-4" />
                 </div>
-                <div className="flex-1">
-                  <div className="text-[14px] font-extrabold text-ink">
-                    {isTr
-                      ? '16 Bilimsel Dikkat Egzersizi & 0–100 CII Karnesi'
-                      : '16 Clinical Attention Trainings & 0–100 CII Analytics'}
-                  </div>
-                  <p className="mt-0.5 text-[12.5px] font-medium leading-snug text-muted">
-                    {isTr
-                      ? 'Dikkat, çalışma belleği, hız, sayı kasası ve çevresel radar egzersizleri; 21 günlük protokol ve haftalık RCI gelişim eğrisi.'
-                      : 'Procedural attention, working memory, processing speed, digit span & peripheral radar drills paired with 21-day RCI tracking.'}
-                  </p>
-                </div>
+                <span className="text-[12.5px] font-extrabold leading-tight text-ink">
+                  {isTr ? '16 Zihin Egzersizi' : '16 Brain Trainings'}
+                </span>
               </div>
+              <p className="mt-1.5 text-[11.5px] font-medium leading-snug text-muted">
+                {isTr
+                  ? 'Dikkat, hafıza, tepki hızı ve 21 günlük kişisel plan.'
+                  : 'Attention, memory, speed drills & 21-day personal plan.'}
+              </p>
             </div>
           </section>
 
