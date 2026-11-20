@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Flame, ShieldAlert, Star, X } from 'lucide-react';
+import { Check, ShieldAlert, Star, X } from 'lucide-react';
 import { triggerLightClinicalHaptic } from '../services/hapticsService';
 import { playHitChime, playMissTone } from '../services/soundService';
 import type { ActiveGameProps } from './BoardMemoryGames';
@@ -104,12 +104,13 @@ export const StroopClashGame: React.FC<ActiveGameProps> = ({
           <span className="clinical-metric text-[15px] font-extrabold text-ink">
             ⏱ {remainingSec}s
           </span>
-          <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/15 px-3 py-0.5 text-xs font-extrabold text-rose-600">
-            <Flame className="h-3.5 w-3.5" />
-            <span>x{combo}</span>
+          <span className="clinical-badge">
+            <span>
+              {hits} {locale === 'tr' ? 'Doğru' : 'Hits'}
+            </span>
           </span>
           <span className="clinical-metric text-[15px] font-extrabold text-accent">
-            {score} XP
+            {score} {locale === 'tr' ? 'puan' : 'pts'}
           </span>
         </div>
 
@@ -312,12 +313,13 @@ export const FlankerSwarmGame: React.FC<ActiveGameProps> = ({
           <span className="clinical-metric text-[15px] font-extrabold text-ink">
             ⏱ {remainingSec}s
           </span>
-          <span className="inline-flex items-center gap-1 rounded-full bg-violet-500/15 px-3 py-0.5 text-xs font-extrabold text-violet-600">
-            <Flame className="h-3.5 w-3.5" />
-            <span>x{combo}</span>
+          <span className="clinical-badge">
+            <span>
+              {hits} {locale === 'tr' ? 'Doğru' : 'Hits'}
+            </span>
           </span>
           <span className="clinical-metric text-[15px] font-extrabold text-accent">
-            {score} XP
+            {score} {locale === 'tr' ? 'puan' : 'pts'}
           </span>
         </div>
 
@@ -348,7 +350,7 @@ export const FlankerSwarmGame: React.FC<ActiveGameProps> = ({
             <span className="text-muted/65">{DIR_ARROWS[flankDir]}</span>
             <span
               className={`flex h-16 w-16 items-center justify-center rounded-2xl text-[38px] text-white shadow-md ${
-                oppositeRule ? 'bg-rose-600' : 'bg-accent'
+                oppositeRule ? 'bg-rose-600' : 'bg-actionFill'
               }`}
             >
               {DIR_ARROWS[centerDir]}
@@ -364,7 +366,7 @@ export const FlankerSwarmGame: React.FC<ActiveGameProps> = ({
             <span className="text-muted/65">{DIR_ARROWS[flankDir]}</span>
             <span
               className={`flex h-16 w-16 items-center justify-center rounded-2xl text-[38px] text-white shadow-md ${
-                oppositeRule ? 'bg-rose-600' : 'bg-accent'
+                oppositeRule ? 'bg-rose-600' : 'bg-actionFill'
               }`}
             >
               {DIR_ARROWS[centerDir]}
@@ -382,7 +384,7 @@ export const FlankerSwarmGame: React.FC<ActiveGameProps> = ({
             key={d}
             type="button"
             onClick={() => handlePick(d)}
-            className="clinical-metric flex h-20 items-center justify-center rounded-2xl border-2 border-accent bg-card text-[32px] font-extrabold text-accent shadow-card active:scale-95 active:bg-accent active:text-white"
+            className="clinical-metric flex h-20 items-center justify-center rounded-2xl border-2 border-accent bg-card text-[32px] font-extrabold text-accent shadow-card active:scale-95 active:bg-actionFill active:text-white"
           >
             {DIR_ARROWS[d]}
           </button>
@@ -482,12 +484,13 @@ export const OddOneOutGame: React.FC<ActiveGameProps> = ({
           <span className="clinical-metric text-[15px] font-extrabold text-ink">
             ⏱ {remainingSec}s
           </span>
-          <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-3 py-0.5 text-xs font-extrabold text-amber-600">
-            <Flame className="h-3.5 w-3.5" />
-            <span>x{combo}</span>
+          <span className="clinical-badge">
+            <span>
+              {hits} {locale === 'tr' ? 'Doğru' : 'Hits'}
+            </span>
           </span>
           <span className="clinical-metric text-[15px] font-extrabold text-accent">
-            {score} XP
+            {score} {locale === 'tr' ? 'puan' : 'pts'}
           </span>
         </div>
 
@@ -613,12 +616,13 @@ export const SymbolSnapGame: React.FC<ActiveGameProps> = ({
           <span className="clinical-metric text-[15px] font-extrabold text-ink">
             ⏱ {remainingSec}s
           </span>
-          <span className="inline-flex items-center gap-1 rounded-full bg-blue-500/15 px-3 py-0.5 text-xs font-extrabold text-blue-600">
-            <Flame className="h-3.5 w-3.5" />
-            <span>x{combo}</span>
+          <span className="clinical-badge">
+            <span>
+              {hits} {locale === 'tr' ? 'Doğru' : 'Hits'}
+            </span>
           </span>
           <span className="clinical-metric text-[15px] font-extrabold text-accent">
-            {score} XP
+            {score} {locale === 'tr' ? 'puan' : 'pts'}
           </span>
         </div>
 
@@ -767,10 +771,10 @@ export const ImpulseShieldGame: React.FC<ActiveGameProps> = ({
             ⏱ {remainingSec}s
           </span>
           <span className="clinical-metric text-xs font-extrabold text-emerald-600">
-            {lastRt ? `⚡ ${lastRt} ms` : `🔥 x${combo}`}
+            {lastRt ? `${lastRt} ms` : `${hits} ${locale === 'tr' ? 'İsabet' : 'Hits'}`}
           </span>
           <span className="clinical-metric text-[15px] font-extrabold text-accent">
-            {score} XP
+            {score} {locale === 'tr' ? 'puan' : 'pts'}
           </span>
         </div>
 
@@ -913,12 +917,13 @@ export const MindScaleGame: React.FC<ActiveGameProps> = ({
           <span className="clinical-metric text-[15px] font-extrabold text-ink">
             ⏱ {remainingSec}s
           </span>
-          <span className="inline-flex items-center gap-1 rounded-full bg-orange-500/15 px-3 py-0.5 text-xs font-extrabold text-orange-600">
-            <Flame className="h-3.5 w-3.5" />
-            <span>x{combo}</span>
+          <span className="clinical-badge">
+            <span>
+              {hits} {locale === 'tr' ? 'Doğru' : 'Hits'}
+            </span>
           </span>
           <span className="clinical-metric text-[15px] font-extrabold text-accent">
-            {score} XP
+            {score} {locale === 'tr' ? 'puan' : 'pts'}
           </span>
         </div>
 
@@ -1079,16 +1084,17 @@ export const RuleShifterGame: React.FC<ActiveGameProps> = ({
           <span className="clinical-metric text-[15px] font-extrabold text-ink">
             ⏱ {remainingSec}s
           </span>
-          <span className="inline-flex items-center gap-1 rounded-full bg-indigo-500/15 px-3 py-0.5 text-xs font-extrabold text-indigo-600">
-            <Flame className="h-3.5 w-3.5" />
-            <span>x{combo}</span>
+          <span className="clinical-badge">
+            <span>
+              {hits} {locale === 'tr' ? 'Doğru' : 'Hits'}
+            </span>
           </span>
           <span className="clinical-metric text-[15px] font-extrabold text-accent">
-            {score} XP
+            {score} {locale === 'tr' ? 'puan' : 'pts'}
           </span>
         </div>
 
-        <div className="rounded-2xl border-2 border-accent bg-accent px-4 py-3 text-center text-[15px] font-extrabold text-white shadow-md">
+        <div className="rounded-2xl border-2 border-accent bg-actionFill px-4 py-3 text-center text-[15px] font-extrabold text-white shadow-md">
           {ruleText}
         </div>
       </div>

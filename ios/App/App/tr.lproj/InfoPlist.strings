@@ -1,2 +1,4 @@
 "CFBundleDisplayName" = "Atentia Odak";
 "NSPhotoLibraryUsageDescription" = "Ekran Süresi özet görüntünüzü cihaz üzerinde seçip yalnızca günlük kullanım istatistiklerinizi ayrıştırmak için kullanılır; görüntünüz hiçbir diske kaydedilmez.";
+"NSFamilyControlsUsageDescription" = "Atentia, odaklanma seansları ve zamanlanmış protokoller sırasında seçtiğiniz dikkat dağıtıcı uygulamaları engellemek için Ekran Süresi ve Aile Denetimleri'ni kullanır. Uygulama seçimi ve kalkan denetimi cihazınızda gizli kalır.";
+

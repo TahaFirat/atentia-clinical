@@ -127,7 +127,7 @@ export const TelemetryInputScreen: React.FC<TelemetryInputScreenProps> = ({
               setMode('MANUAL');
             }}
             className={`inline-flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-[13.5px] font-bold transition-all ${
-              mode === 'MANUAL' ? 'bg-accent text-white shadow-sm' : 'text-muted hover:text-ink'
+              mode === 'MANUAL' ? 'bg-actionFill text-white shadow-sm' : 'text-muted hover:text-ink'
             }`}
           >
             <Sliders className="h-4 w-4" />
@@ -140,7 +140,7 @@ export const TelemetryInputScreen: React.FC<TelemetryInputScreenProps> = ({
               setMode('OCR');
             }}
             className={`inline-flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-[13.5px] font-bold transition-all ${
-              mode === 'OCR' ? 'bg-accent text-white shadow-sm' : 'text-muted hover:text-ink'
+              mode === 'OCR' ? 'bg-actionFill text-white shadow-sm' : 'text-muted hover:text-ink'
             }`}
           >
             <ImagePlus className="h-4 w-4" />

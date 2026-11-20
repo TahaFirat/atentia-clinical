@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
+  Activity,
   ArrowRight,
   Award,
   Bell,
@@ -8,7 +9,6 @@ import {
   Gamepad2,
   Headphones,
   ShieldCheck,
-  Sparkles,
   X,
   Zap,
 } from 'lucide-react';
@@ -91,17 +91,10 @@ export const TransparencyPaywallScreen: React.FC<TransparencyPaywallScreenProps>
   };
 
   return (
-    <div className="min-h-[100dvh] bg-[#050811] text-white">
-      {/* Subtle Luxury Obsidian Radial Atmospheric Glow */}
-      <div
-        className="safe-screen mx-auto flex max-w-lg flex-col justify-between"
-        style={{
-          backgroundImage:
-            'radial-gradient(ellipse 85% 45% at 50% 0%, rgba(16, 185, 129, 0.16) 0%, rgba(14, 165, 233, 0.09) 42%, rgba(5, 8, 17, 0) 78%)',
-        }}
-      >
+    <div className="min-h-[100dvh] bg-surface text-ink">
+      <div className="safe-screen mx-auto flex max-w-lg flex-col justify-between">
         <div className="space-y-3.5 pb-4">
-          {/* Top Bar: Free Basic Dismiss (X) + Editors' Choice Laurel + Restore */}
+          {/* Top Bar: Free Basic Dismiss (X) + Trial Badge + Restore */}
           <header className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
               {onContinueBasicFree ? (
@@ -112,13 +105,13 @@ export const TransparencyPaywallScreen: React.FC<TransparencyPaywallScreenProps>
                     void triggerSelectionHaptic();
                     onContinueBasicFree();
                   }}
-                  className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-white/8 text-slate-300 transition-colors hover:bg-white/15 hover:text-white"
+                  className="flex h-9 w-9 items-center justify-center rounded-full border border-hairline bg-card text-muted transition-colors hover:text-ink"
                 >
                   <X className="h-4 w-4" />
                 </button>
               ) : null}
 
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-400/12 px-3 py-1 text-[11px] font-extrabold tracking-wide text-emerald-300">
+              <span className="clinical-badge clinical-badge-teal">
                 <Award className="h-3.5 w-3.5" />
                 <span>
                   {isTr ? 'ATENTIA PRO · 3 GÜN 0 TL' : 'ATENTIA PRO · 3 DAYS $0.00'}
@@ -131,42 +124,29 @@ export const TransparencyPaywallScreen: React.FC<TransparencyPaywallScreenProps>
               onClick={() => {
                 void handleRestore();
               }}
-              className="rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-bold text-sky-300 transition-colors hover:bg-white/10 hover:text-white"
+              className="rounded-full border border-hairline bg-card px-3 py-1 text-xs font-bold text-accent transition-colors hover:border-accent"
             >
               {t.paywall.restoreBtn}
             </button>
           </header>
 
-          {/* Luxury Obsidian-Glass Hero Card */}
-          <section className="opal-obsidian-card relative overflow-hidden p-5">
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-sky-400/30 bg-sky-400/15 px-3 py-1 text-[11.5px] font-extrabold text-sky-200">
-              <Sparkles className="h-3.5 w-3.5 text-emerald-300" />
+          {/* Clinical Hero Card */}
+          <section className="clinical-hero-surface relative overflow-hidden p-5">
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-teal-300/30 bg-teal-400/15 px-3 py-1 text-[11.5px] font-extrabold text-teal-200">
+              <Activity className="h-3.5 w-3.5" />
               <span>
                 {isTr
-                  ? 'Günde +1s 24dk Zaman Kazanımı · 5x Daha Ulaşılabilir'
-                  : '+1h 24m Reclaimed Daily · 5x More Affordable'}
+                  ? 'OS Uygulama Kalkanı & Bilişsel Protokol'
+                  : 'OS App Shield & Cognitive Protocol'}
               </span>
             </div>
 
             <h1 className="mt-2.5 text-[22px] font-extrabold leading-[1.2] tracking-tight text-white">
-              {isTr ? (
-                <>
-                  Her Gün{' '}
-                  <span className="bg-gradient-to-r from-emerald-300 via-cyan-300 to-sky-300 bg-clip-text text-transparent">
-                    +1 Saat 24 Dakika Geri Kazan
-                  </span>{' '}
-                  &amp; Odak Gücünü Katla
-                </>
-              ) : (
-                <>
-                  Reclaim{' '}
-                  <span className="bg-gradient-to-r from-emerald-300 via-cyan-300 to-sky-300 bg-clip-text text-transparent">
-                    1h 24m Every Day
-                  </span>{' '}
-                  &amp; Sharpen Your Mind
-                </>
-              )}
+              {t.paywall.headline}
             </h1>
+            <p className="mt-1.5 text-[13px] font-medium leading-relaxed text-slate-200">
+              {t.paywall.subheadline}
+            </p>
 
             {/* Personalized Assessment Snapshot Strip */}
             <div className="mt-3.5 grid grid-cols-3 gap-2 rounded-2xl border border-white/10 bg-white/[0.06] p-3">
@@ -180,63 +160,63 @@ export const TransparencyPaywallScreen: React.FC<TransparencyPaywallScreenProps>
               </div>
               <div className="border-x border-white/10 px-2">
                 <div className="text-[10.5px] font-bold text-slate-300">
-                  {isTr ? 'İlk Odak Endeksin' : 'Focus Index'}
+                  {isTr ? 'CII Odak Skoru' : 'CII Score'}
                 </div>
-                <div className="clinical-metric mt-0.5 text-[17px] font-extrabold text-amber-300">
-                  {report.compositeCii * 10}
-                  <span className="text-[11px] font-bold text-slate-300">/1000</span>
+                <div className="clinical-metric mt-0.5 text-[17px] font-extrabold text-teal-300">
+                  {report.compositeCii}
+                  <span className="text-[11px] font-bold text-slate-300">/100</span>
                 </div>
               </div>
               <div className="pl-0.5">
                 <div className="text-[10.5px] font-bold text-slate-300">
-                  {isTr ? 'Kalkan Hedefi' : 'Daily Shield'}
+                  {isTr ? 'Geçiş Maliyeti' : 'Switch Cost'}
                 </div>
-                <div className="clinical-metric mt-0.5 text-[17px] font-extrabold text-emerald-300">
-                  {isTr ? '+1s 24dk' : '+1h 24m'}
+                <div className="clinical-metric mt-0.5 text-[17px] font-extrabold text-sky-300">
+                  +{report.taskSwitch.netSwitchCostMs} ms
                 </div>
               </div>
             </div>
           </section>
 
-          {/* Dual Value Pillars: (1) Opal-Style Shield & 40Hz Audio + (2) 16 Scientific Games */}
+          {/* Dual Value Pillars: (1) OS App Shield & 40Hz Audio + (2) 16 Clinical Trainings */}
           <section className="grid grid-cols-1 gap-2.5">
-            <div className="rounded-2xl border border-emerald-400/25 bg-white/[0.045] p-3.5">
+            <div className="clinical-card p-3.5">
               <div className="flex items-start gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-400/15 text-emerald-300 ring-1 ring-emerald-400/30">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-optimalSoft text-optimal">
                   <ShieldCheck className="h-5 w-5" />
                 </div>
                 <div className="flex-1">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[14px] font-extrabold text-white">
+                    <span className="text-[14px] font-extrabold text-ink">
                       {isTr
-                        ? 'Uygulama Kalkanı, Odak Rutinleri & 40Hz Ses Atmosferleri'
-                        : 'App Shield, Focus Schedules & 40Hz Soundscapes'}
+                        ? 'OS Uygulama Kalkanı, Programlar & 40Hz Ses Atmosferleri'
+                        : 'OS App Shield, Schedules & 40Hz Soundscapes'}
                     </span>
                   </div>
-                  <p className="mt-0.5 text-[12.5px] font-medium leading-snug text-slate-300">
+                  <p className="mt-0.5 text-[12.5px] font-medium leading-snug text-muted">
                     {isTr
-                      ? 'Instagram, TikTok ve Shorts dürtü duvarı, Derin Kilit modu, otomatik odak saatleri, Kristal Kasası ve 40Hz Gamma / Kahverengi Gürültü sesleri.'
-                      : 'Mindful intercept shield for Instagram, TikTok & Shorts, Deep Focus Lock, automated schedules, Crystal Vault & real-time 40Hz Gamma audio.'}
+                      ? 'Instagram, TikTok ve Shorts için gerçek OS engelleme, Katı Mod, otomatik odak programları ve 40Hz Gamma / Kahverengi Gürültü sesleri.'
+                      : 'Native OS-level blocking for Instagram, TikTok & Shorts, Strict Mode lock, automated schedules & 40Hz Gamma acoustic modulation.'}
                   </p>
                 </div>
               </div>
             </div>
 
-            <div className="rounded-2xl border border-sky-400/25 bg-white/[0.045] p-3.5">
+            <div className="clinical-card p-3.5">
               <div className="flex items-start gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-400/15 text-sky-300 ring-1 ring-sky-400/30">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accentSoft text-accent">
                   <Gamepad2 className="h-5 w-5" />
                 </div>
                 <div className="flex-1">
-                  <div className="text-[14px] font-extrabold text-white">
+                  <div className="text-[14px] font-extrabold text-ink">
                     {isTr
-                      ? '16 Bilimsel Zihin Oyunu & 0–1000 Odak Endeksi'
-                      : '16 Scientific Brain Games & 0–1000 Focus Index'}
+                      ? '16 Bilimsel Dikkat Egzersizi & 0–100 CII Karnesi'
+                      : '16 Clinical Attention Trainings & 0–100 CII Analytics'}
                   </div>
-                  <p className="mt-0.5 text-[12.5px] font-medium leading-snug text-slate-300">
+                  <p className="mt-0.5 text-[12.5px] font-medium leading-snug text-muted">
                     {isTr
-                      ? 'Sonsuz seviyeli dikkat, hafıza, hız, sayı kasası ve çevresel radar oyunları; kilitli günlük seri zinciri ve haftalık RCI gelişim karnesi.'
-                      : 'Endless procedural attention, working memory, speed, digit span & peripheral radar games, locked daily chain, and weekly RCI analytics.'}
+                      ? 'Dikkat, çalışma belleği, hız, sayı kasası ve çevresel radar egzersizleri; 21 günlük protokol ve haftalık RCI gelişim eğrisi.'
+                      : 'Procedural attention, working memory, processing speed, digit span & peripheral radar drills paired with 21-day RCI tracking.'}
                   </p>
                 </div>
               </div>
@@ -247,12 +227,12 @@ export const TransparencyPaywallScreen: React.FC<TransparencyPaywallScreenProps>
           {plans.length > 0 && (
             <section className="space-y-2.5">
               <div className="flex items-center justify-between px-0.5">
-                <span className="text-xs font-extrabold uppercase tracking-wider text-slate-300">
+                <span className="text-xs font-extrabold uppercase tracking-wider text-muted">
                   {isTr
                     ? 'Planını Seç · İkisinde de İlk 3 Gün 0 TL'
                     : 'Choose Your Plan · Both Include 3 Days Free'}
                 </span>
-                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-300">
+                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-optimal">
                   <Headphones className="h-3 w-3" />
                   <span>{isTr ? 'Tam Erişim' : 'Full Access'}</span>
                 </span>
@@ -272,12 +252,12 @@ export const TransparencyPaywallScreen: React.FC<TransparencyPaywallScreenProps>
                       }}
                       className={`relative w-full rounded-2xl border-2 p-3.5 text-left transition-all ${
                         selected
-                          ? 'border-emerald-400 bg-gradient-to-r from-emerald-500/18 via-sky-500/12 to-indigo-500/15 shadow-lg'
-                          : 'border-white/15 bg-white/[0.04] hover:border-white/30'
+                          ? 'border-accent bg-accentSoft shadow-sm'
+                          : 'border-hairline bg-card hover:border-accent/50'
                       }`}
                     >
                       {option.savingsBadge && (
-                        <span className="absolute -top-2.5 right-3.5 rounded-full bg-gradient-to-r from-emerald-400 to-cyan-400 px-2.5 py-0.5 text-[10.5px] font-extrabold text-slate-950 shadow-sm">
+                        <span className="absolute -top-2.5 right-3.5 rounded-full bg-optimal px-2.5 py-0.5 text-[10.5px] font-extrabold text-white shadow-sm">
                           {option.savingsBadge}
                         </span>
                       )}
@@ -287,8 +267,8 @@ export const TransparencyPaywallScreen: React.FC<TransparencyPaywallScreenProps>
                           <div
                             className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 ${
                               selected
-                                ? 'border-emerald-400 bg-emerald-400 text-slate-950'
-                                : 'border-slate-500 bg-transparent'
+                                ? 'border-accent bg-actionFill text-white'
+                                : 'border-hairline bg-transparent'
                             }`}
                           >
                             {selected && <Check className="h-3.5 w-3.5 stroke-[3]" />}
@@ -296,7 +276,7 @@ export const TransparencyPaywallScreen: React.FC<TransparencyPaywallScreenProps>
 
                           <div>
                             <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="text-[15px] font-extrabold text-white">
+                              <span className="text-[15px] font-extrabold text-ink">
                                 {isAnnual
                                   ? isTr
                                     ? 'Yıllık Süper Avantaj'
@@ -305,12 +285,12 @@ export const TransparencyPaywallScreen: React.FC<TransparencyPaywallScreenProps>
                                     ? 'Aylık Esnek'
                                     : 'Monthly Flexible'}
                               </span>
-                              <span className="rounded-md bg-emerald-400/20 px-1.5 py-0.5 text-[10.5px] font-extrabold text-emerald-300">
+                              <span className="rounded-md bg-optimalSoft px-1.5 py-0.5 text-[10.5px] font-extrabold text-optimal">
                                 {isTr ? 'İlk 3 Gün Ücretsiz' : 'First 3 Days Free'}
                               </span>
                             </div>
 
-                            <div className="mt-0.5 text-[12px] font-semibold text-slate-300">
+                            <div className="mt-0.5 text-[12px] font-semibold text-muted">
                               {isAnnual
                                 ? isTr
                                   ? `${option.monthlyEquivalentString} · Bugün 0 TL`
@@ -323,10 +303,10 @@ export const TransparencyPaywallScreen: React.FC<TransparencyPaywallScreenProps>
                         </div>
 
                         <div className="shrink-0 text-right">
-                          <div className="clinical-metric text-[15.5px] font-extrabold text-white">
+                          <div className="clinical-metric text-[15.5px] font-extrabold text-ink">
                             {option.priceString}
                           </div>
-                          <div className="text-[11px] font-bold text-emerald-300">
+                          <div className="text-[11px] font-bold text-optimal">
                             {isTr ? 'Bugün: 0 TL' : 'Today: $0.00'}
                           </div>
                         </div>
@@ -339,8 +319,8 @@ export const TransparencyPaywallScreen: React.FC<TransparencyPaywallScreenProps>
           )}
 
           {/* Transparent 3-Day Free Trial Timeline */}
-          <section className="rounded-2xl border border-white/12 bg-white/[0.04] p-3.5">
-            <div className="flex items-center gap-1.5 text-xs font-extrabold text-cyan-300">
+          <section className="clinical-card p-3.5">
+            <div className="flex items-center gap-1.5 text-xs font-extrabold text-accent">
               <Clock className="h-3.5 w-3.5" />
               <span>
                 {isTr
@@ -351,31 +331,31 @@ export const TransparencyPaywallScreen: React.FC<TransparencyPaywallScreenProps>
 
             <div className="mt-2.5 space-y-2 text-[12.5px]">
               <div className="flex items-start gap-2.5">
-                <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-400/20 text-[11px] font-extrabold text-emerald-300">
+                <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-optimalSoft text-[11px] font-extrabold text-optimal">
                   1
                 </span>
                 <div>
-                  <span className="font-extrabold text-white">
+                  <span className="font-extrabold text-ink">
                     {isTr ? 'Bugün: 0 TL' : 'Today: $0.00'}
                   </span>{' '}
-                  <span className="font-medium text-slate-300">
+                  <span className="font-medium text-muted">
                     —{' '}
                     {isTr
-                      ? 'Uygulama Kalkanı, 40Hz sesler ve 16 oyunun tamamı anında açılır.'
-                      : 'Unlock App Shield, 40Hz soundscapes & all 16 games immediately.'}
+                      ? 'Uygulama Kalkanı, 40Hz sesler ve 16 egzersizin tamamı anında açılır.'
+                      : 'Unlock App Shield, 40Hz soundscapes & all 16 trainings immediately.'}
                   </span>
                 </div>
               </div>
 
               <div className="flex items-start gap-2.5">
-                <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-sky-400/20 text-sky-300">
+                <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accentSoft text-accent">
                   <Bell className="h-3 w-3" />
                 </span>
                 <div>
-                  <span className="font-extrabold text-white">
+                  <span className="font-extrabold text-ink">
                     {isTr ? '2. Gün: Hatırlatma' : 'Day 2: Friendly Reminder'}
                   </span>{' '}
-                  <span className="font-medium text-slate-300">
+                  <span className="font-medium text-muted">
                     —{' '}
                     {isTr
                       ? 'Deneme bitmeden 24 saat önce şeffaf bildirim göndeririz.'
@@ -385,16 +365,16 @@ export const TransparencyPaywallScreen: React.FC<TransparencyPaywallScreenProps>
               </div>
 
               <div className="flex items-start gap-2.5">
-                <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-indigo-400/20 text-indigo-300">
+                <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-optimalSoft text-optimal">
                   <ShieldCheck className="h-3.5 w-3.5" />
                 </span>
                 <div>
-                  <span className="font-extrabold text-white">
+                  <span className="font-extrabold text-ink">
                     {isTr
                       ? '3. Gün: İstediğin An Tek Tuşla İptal'
                       : 'Day 3: Cancel Anytime in 1 Tap'}
                   </span>{' '}
-                  <span className="font-medium text-slate-300">
+                  <span className="font-medium text-muted">
                     —{' '}
                     {isTr
                       ? 'Profil > Abonelik Yönetimi ekranından 5 saniyede iptal et, 0 TL öde.'
@@ -406,13 +386,13 @@ export const TransparencyPaywallScreen: React.FC<TransparencyPaywallScreenProps>
           </section>
 
           {statusMessage && (
-            <div className="rounded-2xl border border-white/20 bg-white/10 p-3 text-[13px] font-bold text-white">
+            <div className="clinical-card p-3 text-[13px] font-bold text-ink">
               {statusMessage}
             </div>
           )}
         </div>
 
-        {/* Primary Luminous CTA & Legal Footer */}
+        {/* Primary Clinical CTA & Legal Footer */}
         <footer className="space-y-2.5 pt-1">
           <button
             type="button"
@@ -420,7 +400,7 @@ export const TransparencyPaywallScreen: React.FC<TransparencyPaywallScreenProps>
             onClick={() => {
               void handlePurchase();
             }}
-            className="opal-cta flex w-full items-center justify-center gap-2 py-4 text-[16px] font-extrabold tracking-tight"
+            className="clinical-cta flex w-full items-center justify-center gap-2 py-4 text-[16px] font-extrabold tracking-tight"
           >
             <Zap className="h-5 w-5" />
             <span>
@@ -433,7 +413,7 @@ export const TransparencyPaywallScreen: React.FC<TransparencyPaywallScreenProps>
             {!busy && <ArrowRight className="h-5 w-5" />}
           </button>
 
-          <div className="flex items-center justify-center gap-1.5 text-center text-[11.5px] font-bold text-emerald-300">
+          <div className="flex items-center justify-center gap-1.5 text-center text-[11.5px] font-bold text-optimal">
             <ShieldCheck className="h-4 w-4 shrink-0" />
             <span>
               {activePlan
@@ -451,7 +431,7 @@ export const TransparencyPaywallScreen: React.FC<TransparencyPaywallScreenProps>
               <button
                 type="button"
                 onClick={onContinueBasicFree}
-                className="text-[12px] font-bold text-slate-300 underline-offset-2 hover:text-white hover:underline"
+                className="text-[12px] font-bold text-muted underline-offset-2 hover:text-ink hover:underline"
               >
                 {isTr
                   ? 'Şimdilik Ücretsiz Temel Mod ile Devam Et'
@@ -460,17 +440,17 @@ export const TransparencyPaywallScreen: React.FC<TransparencyPaywallScreenProps>
             </div>
           )}
 
-          <p className="text-center text-[10.5px] font-medium leading-snug text-slate-400">
+          <p className="text-center text-[10.5px] font-medium leading-snug text-muted">
             {t.paywall.legalFooter}
           </p>
 
-          <div className="flex items-center justify-center gap-4 text-[11.5px] font-bold text-slate-300">
+          <div className="flex items-center justify-center gap-4 text-[11.5px] font-bold text-muted">
             <button
               type="button"
               onClick={() => {
                 void handleRestore();
               }}
-              className="hover:text-white hover:underline"
+              className="hover:text-ink hover:underline"
             >
               {t.paywall.restoreBtn}
             </button>
@@ -484,7 +464,7 @@ export const TransparencyPaywallScreen: React.FC<TransparencyPaywallScreenProps>
                   void openExternalLegalUrl(LEGAL_URLS.termsOfUse);
                 }
               }}
-              className="hover:text-white hover:underline"
+              className="hover:text-ink hover:underline"
             >
               {t.paywall.termsLink}
             </button>
@@ -498,7 +478,7 @@ export const TransparencyPaywallScreen: React.FC<TransparencyPaywallScreenProps>
                   void openExternalLegalUrl(LEGAL_URLS.privacyPolicy);
                 }
               }}
-              className="hover:text-white hover:underline"
+              className="hover:text-ink hover:underline"
             >
               {t.paywall.privacyLink}
             </button>
@@ -511,7 +491,7 @@ export const TransparencyPaywallScreen: React.FC<TransparencyPaywallScreenProps>
             aria-modal="true"
             className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-6 text-ink backdrop-blur-sm"
           >
-            <div className="app-card max-w-md p-6">
+            <div className="clinical-card max-w-md p-6">
               <div className="flex items-center justify-between border-b border-hairline pb-3">
                 <span className="text-[16px] font-extrabold text-ink">
                   {legalDocModal === 'TERMS'

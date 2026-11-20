@@ -1,5 +1,5 @@
-import React, { useEffect, useRef } from 'react';
-import { ArrowRight, CheckCircle2 } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { ArrowRight, CheckCircle2, Loader2 } from 'lucide-react';
 import { scoreProspectiveMemoryGate } from '../engine/math/batteryMetrics';
 import { useI18n } from '../i18n/I18nProvider';
 import { triggerLightClinicalHaptic } from '../services/hapticsService';
@@ -21,6 +21,7 @@ export const ProspectiveMemoryGateScreen: React.FC<ProspectiveMemoryGateScreenPr
   onResolved,
 }) => {
   const { t } = useI18n();
+  const [decoyPending, setDecoyPending] = useState<boolean>(false);
   const gateOnsetRef = useRef<number>(performance.now());
   const decoyTappedAtRef = useRef<number | null>(null);
   const decoyTimerRef = useRef<number | null>(null);
@@ -90,10 +91,20 @@ export const ProspectiveMemoryGateScreen: React.FC<ProspectiveMemoryGateScreenPr
     const firstDecoyPerf = performance.now();
     decoyTappedAtRef.current = firstDecoyPerf;
 
+    if (timeoutTimerRef.current !== null) {
+      window.clearTimeout(timeoutTimerRef.current);
+      timeoutTimerRef.current = null;
+    }
+
+    setDecoyPending(true);
+
     decoyTimerRef.current = window.setTimeout(() => {
       if (resolvedRef.current) return;
       resolvedRef.current = true;
-      if (timeoutTimerRef.current !== null) window.clearTimeout(timeoutTimerRef.current);
+      if (timeoutTimerRef.current !== null) {
+        window.clearTimeout(timeoutTimerRef.current);
+        timeoutTimerRef.current = null;
+      }
 
       onResolvedRef.current(
         scoreProspectiveMemoryGate({
@@ -119,6 +130,7 @@ export const ProspectiveMemoryGateScreen: React.FC<ProspectiveMemoryGateScreenPr
           type="button"
           aria-label={t.pmGate.sealAriaLabel}
           onPointerDown={handleSealPointerDown}
+          onClick={handleSealPointerDown}
           className="touch-pad-lock flex h-11 w-11 items-center justify-center rounded-xl border border-hairline bg-card shadow-sm"
         >
           <span className="block h-3.5 w-3.5 rounded-sm bg-ink" />
@@ -169,11 +181,25 @@ export const ProspectiveMemoryGateScreen: React.FC<ProspectiveMemoryGateScreenPr
       <footer>
         <button
           type="button"
+          disabled={decoyPending}
+          aria-busy={decoyPending}
           onPointerDown={handleDecoyPointerDown}
-          className="touch-pad-lock primary-cta flex w-full items-center justify-center gap-2 py-4 text-[16px] font-extrabold"
+          onClick={handleDecoyPointerDown}
+          className={`touch-pad-lock primary-cta flex w-full items-center justify-center gap-2 py-4 text-[16px] font-extrabold ${
+            decoyPending ? 'cursor-wait opacity-85' : ''
+          }`}
         >
-          <span>{t.pmGate.decoyButton}</span>
-          <ArrowRight className="h-5 w-5" />
+          {decoyPending ? (
+            <>
+              <Loader2 className="h-5 w-5 animate-spin" />
+              <span>{t.pmGate.preparingResults}</span>
+            </>
+          ) : (
+            <>
+              <span>{t.pmGate.decoyButton}</span>
+              <ArrowRight className="h-5 w-5" />
+            </>
+          )}
         </button>
       </footer>
     </div>

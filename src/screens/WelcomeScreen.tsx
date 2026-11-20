@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
 import {
+  Activity,
   ArrowRight,
   BookOpen,
   Clock,
   Gamepad2,
   ShieldCheck,
-  Sparkles,
   Zap,
 } from 'lucide-react';
 import { useI18n } from '../i18n/I18nProvider';
@@ -46,7 +46,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
           <img
             src="/app-icon-192.png"
             alt={t.common.appName}
-            className="h-11 w-11 rounded-2xl shadow-sm ring-1 ring-black/10"
+            className="h-11 w-11 rounded-2xl border border-hairline shadow-sm"
           />
           <div>
             <div className="text-[17px] font-extrabold tracking-tight text-ink">
@@ -68,7 +68,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
               void setLocale('tr');
             }}
             className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
-              locale === 'tr' ? 'bg-accent text-white shadow-sm' : 'text-muted hover:text-ink'
+              locale === 'tr' ? 'bg-actionFill text-white shadow-sm' : 'text-muted hover:text-ink'
             }`}
           >
             TR
@@ -80,7 +80,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
               void setLocale('en');
             }}
             className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
-              locale === 'en' ? 'bg-accent text-white shadow-sm' : 'text-muted hover:text-ink'
+              locale === 'en' ? 'bg-actionFill text-white shadow-sm' : 'text-muted hover:text-ink'
             }`}
           >
             EN
@@ -90,35 +90,35 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
 
       {/* Main Content */}
       <main className="my-auto space-y-3.5 py-1.5">
-        {/* Luxury Obsidian Hero Card */}
-        <section className="opal-obsidian-card relative overflow-hidden p-5 text-white">
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-400/15 px-3 py-1 text-xs font-extrabold text-emerald-300">
-            <Sparkles className="h-3.5 w-3.5" />
+        {/* Clinical Hero Card */}
+        <section className="clinical-hero-surface relative overflow-hidden p-5 text-white">
+          <div className="inline-flex items-center gap-1.5 rounded-full border border-teal-300/30 bg-teal-400/15 px-3 py-1 text-xs font-extrabold text-teal-200">
+            <Activity className="h-3.5 w-3.5" />
             <span>
               {isTr
-                ? 'Ekran Kalkanı + Psikofizik Ölçüm'
-                : 'Screen Shield + Psychophysics Lab'}
+                ? 'OS Uygulama Kalkanı + Psikofizik Laboratuvarı'
+                : 'OS App Shield + Psychophysics Lab'}
             </span>
           </div>
 
           <h1 className="mt-3 text-[25px] font-extrabold leading-[1.18] tracking-tight text-white">
-            {isTr ? 'Ekran Süreni Geri Kazan,' : 'Reclaim Your Screen Time,'}
+            {isTr ? 'Dikkatini Geri Kazan,' : 'Reclaim Your Attention,'}
             <br />
-            <span className="bg-gradient-to-r from-emerald-300 via-cyan-300 to-sky-300 bg-clip-text text-transparent">
+            <span className="text-teal-300">
               {isTr ? 'Odak Gücünü 75 Saniyede Ölç' : 'Measure Focus in 75 Seconds'}
             </span>
           </h1>
 
           <p className="mt-2 text-[14px] font-medium leading-relaxed text-slate-200">
             {isTr
-              ? 'Sosyal medya dürtü kalkanı, 40Hz odak sesleri, milisaniye dikkat karnesi ve 16 bilimsel zihin oyunu tek uygulamada.'
-              : 'Mindful app blocker shield, 40Hz focus soundscapes, millisecond focus scorecard, and 16 scientific brain games in one place.'}
+              ? 'İşletim sistemi düzeyinde uygulama kalkanı, 40Hz klinik ses atmosferi, milisaniye dikkat karnesi ve 16 bilimsel egzersiz tek uygulamada.'
+              : 'Native OS app blocking shield, 40Hz clinical soundscapes, millisecond focus scorecard, and 16 scientific trainings in one place.'}
           </p>
 
           <div className="mt-3.5 flex flex-wrap items-center gap-2 text-[11.5px] font-bold text-slate-100">
             <span className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/10 px-2.5 py-1.5">
-              <ShieldCheck className="h-3.5 w-3.5 text-emerald-300" />
-              {isTr ? 'Günde +1s 24dk Ekran Kalkanı' : '+1h 24m/day Screen Shield'}
+              <ShieldCheck className="h-3.5 w-3.5 text-teal-300" />
+              {isTr ? 'OS Düzeyinde Kalkan' : 'OS-Level App Blocking'}
             </span>
             <span className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/10 px-2.5 py-1.5">
               <Clock className="h-3.5 w-3.5 text-sky-300" />
@@ -129,23 +129,23 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
 
         {/* 3 Core Highlights */}
         <section className="space-y-2.5">
-          <div className="app-card flex items-start gap-3.5 p-3.5">
+          <div className="clinical-card flex items-start gap-3.5 p-3.5">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-optimalSoft text-optimal">
               <ShieldCheck className="h-5 w-5" />
             </div>
             <div>
               <div className="text-[14.5px] font-extrabold text-ink">
-                {isTr ? 'Günde +1s 24dk Ekran Kalkanı' : '+1h 24m Daily Screen Shield'}
+                {isTr ? 'OS Düzeyinde Uygulama Kalkanı' : 'OS-Level Distractor Shield'}
               </div>
               <div className="mt-0.5 text-[13px] font-medium leading-snug text-muted">
                 {isTr
-                  ? 'Instagram, TikTok ve Shorts için dürtü kalkanı, Derin Kilit modu, odak rutinleri ve 40Hz Gamma ses atmosferleri.'
-                  : 'Mindful shield for Instagram, TikTok & Shorts, Deep Focus Lock, automated routines, and 40Hz Gamma soundscapes.'}
+                  ? 'Instagram, TikTok ve Shorts için gerçek OS engelleme, Katı Mod, otomatik programlar ve 40Hz Gamma ses atmosferleri.'
+                  : 'Native OS blocking for Instagram, TikTok & Shorts, Strict Mode lock, automated schedules, and 40Hz Gamma soundscapes.'}
               </div>
             </div>
           </div>
 
-          <div className="app-card flex items-start gap-3.5 p-3.5">
+          <div className="clinical-card flex items-start gap-3.5 p-3.5">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-accentSoft text-accent">
               <Zap className="h-5 w-5" />
             </div>
@@ -155,33 +155,31 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
               </div>
               <div className="mt-0.5 text-[13px] font-medium leading-snug text-muted">
                 {isTr
-                  ? '3 hızlı mini oyunla tepki hızını (ms), refleks frenini ve 0–1000 Odak Endeksini yaş grubuna göre ölç.'
-                  : 'Play 3 rapid mini-games to measure reaction speed (ms), impulse braking, and your 0–1000 Focus Index.'}
+                  ? '3 hızlı görevle tepki hızını (ms), refleks frenini ve 0–100 Bilişsel Bütünlük Endeksini (CII) yaş grubuna göre ölç.'
+                  : 'Complete 3 rapid tasks to measure reaction speed (ms), impulse braking, and your 0–100 Cognitive Integrity Index (CII).'}
               </div>
             </div>
           </div>
 
-          <div className="app-card flex items-start gap-3.5 p-3.5">
+          <div className="clinical-card flex items-start gap-3.5 p-3.5">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-cautionSoft text-caution">
               <Gamepad2 className="h-5 w-5" />
             </div>
             <div>
               <div className="text-[14.5px] font-extrabold text-ink">
-                {isTr
-                  ? '16 Bilimsel Zihin Oyunu · Sonsuz Seviye'
-                  : '16 Scientific Brain Games · Endless Levels'}
+                {t.welcome.card3Title}
               </div>
               <div className="mt-0.5 text-[13px] font-medium leading-snug text-muted">
                 {isTr
-                  ? 'Dikkat, hafıza, hız, sayı kasası ve çevresel radar oyunlarıyla her gün yenilenen kilitli seri zinciri.'
-                  : 'Attention, memory, speed, digit span & peripheral radar games with a personalized daily streak chain.'}
+                  ? 'Dikkat, hafıza, hız, sayı kasası ve çevresel radar egzersizleriyle 21 günlük bilimsel gelişim protokolü.'
+                  : 'Attention, working memory, speed, digit span & peripheral radar trainings aligned with your 21-day protocol.'}
               </div>
             </div>
           </div>
         </section>
 
         {/* Age Bracket Selector Card */}
-        <section className="app-card p-3.5">
+        <section className="clinical-card p-3.5">
           <div className="text-[13px] font-bold text-ink">
             {t.welcome.ageBracketLabel}
           </div>
@@ -198,7 +196,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
                   }}
                   className={`clinical-metric rounded-xl border py-2 text-[13px] font-bold transition-all ${
                     selected
-                      ? 'border-accent bg-accent text-white shadow-sm'
+                      ? 'border-accent bg-actionFill text-white shadow-sm'
                       : 'border-hairline bg-surface text-ink hover:border-accent'
                   }`}
                 >
@@ -215,7 +213,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
         <button
           type="button"
           onClick={onStartAssessment}
-          className="primary-cta flex w-full items-center justify-center gap-2 py-4 text-[16px] font-extrabold tracking-tight"
+          className="clinical-cta flex w-full items-center justify-center gap-2 py-4 text-[16px] font-extrabold tracking-tight"
         >
           <span>{t.welcome.startButton}</span>
           <ArrowRight className="h-5 w-5" />

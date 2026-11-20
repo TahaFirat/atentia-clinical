@@ -9,6 +9,8 @@ import {
   scoreProspectiveMemoryGate,
 } from '../math/batteryMetrics';
 import {
+  AGE_NORMATIVE_TABLE,
+  buildFullCompositeReport,
   computeRci,
   normalCdf,
   synthesizeFromComponentMetrics,
@@ -651,5 +653,219 @@ describe('Psychophysical Sequence Generators, Protocol Personalizer & Telemetry 
     });
     expect(reconciled.autoAdjustedTotal).toBe(true);
     expect(reconciled.dailyTotalMinutes).toBe(180);
+  });
+});
+
+describe('F9 Composite Index Calibration, Age Norms & Edge-Case Safety', () => {
+  it('handles normalCdf non-finite inputs (+/-Infinity and NaN) cleanly', () => {
+    expect(normalCdf(Infinity)).toBe(1);
+    expect(normalCdf(-Infinity)).toBe(0);
+    expect(normalCdf(NaN)).toBe(0.5);
+  });
+
+  it('standardizes age brackets without double-counting age in agePercentile', () => {
+    const brackets = ['18-24', '25-34', '35-44', '45-54', '55+'] as const;
+    const psycho = computePsychometricScores({
+      Q1_CFQ: 2,
+      Q2_MAAS: 2,
+      Q3_MMI: 2,
+      Q4_ASRS: 2,
+      Q5_DISC: 2,
+      Q6_RES: 2,
+    });
+
+    // When age-normed metrics equal each bracket's exact mean (Z = 0), CII & agePercentile stay identical
+    const zZeroResults = brackets.map((bracket) => {
+      const n = AGE_NORMATIVE_TABLE[bracket];
+      return synthesizeFromComponentMetrics({
+        sessionId: `norm-${bracket}`,
+        createdAtIso: '2026-11-20T12:00:00.000Z',
+        ageBracket: bracket,
+        sart: {
+          totalTrials: 25,
+          goTrials: 22,
+          noGoTrials: 3,
+          commissionErrors: 1,
+          commissionErrorPercent: n.sartCommMean,
+          omissionErrors: 0,
+          omissionErrorPercent: 0,
+          anticipatoryTapCount: 0,
+          preErrorSlopeMsPerTrial: 0,
+          postErrorSlowingMs: 55,
+          pesStatus: 'COMPENSATED',
+          medianGoRtMs: 320,
+        },
+        pvt: {
+          validTrialCount: 8,
+          falseStartCount: 0,
+          microLapseCount: 1,
+          timeoutCount: 0,
+          medianRtMs: 295,
+          meanReciprocalSpeedPerSec: 3.3,
+          validRtsMs: [260, 270, 280, 290, 300, 310, 330, 380],
+        },
+        taskSwitch: {
+          totalCompletedTrials: 18,
+          medianRepeatRtMs: 500,
+          medianSwitchRtMs: 500 + n.switchCostMean,
+          rawSwitchDiffMs: n.switchCostMean,
+          netSwitchCostMs: n.switchCostMean,
+          proportionalSwitchCostPercent: 25,
+          switchErrorCostPercent: 5,
+          incongruencyCostMs: 35,
+          overallAccuracyPercent: 85,
+        },
+        prospectiveMemory: {
+          encodingDurationMs: 2800,
+          gateOnsetPerfMs: 1000,
+          firstTapTarget: 'SEAL',
+          selfCorrectedToSeal: false,
+          decisionLatencyMs: 4900,
+          status: 'PASS_HESITANT',
+          score: 79,
+        },
+        exGaussian: {
+          meanMs: 300,
+          sdMs: 40,
+          skewness: 1.0,
+          muMs: 235,
+          sigmaMs: 28,
+          tauMomMs: n.pvtTauMean,
+          ips85_15Ms: 110,
+          tauEffectiveMs: n.pvtTauMean,
+          usedWprFallback: false,
+          validCount: 8,
+          cov: 0.13,
+        },
+        ezDiffusion: {
+          driftRateV: n.ezDriftMean,
+          boundarySeparationA: 0.125,
+          nonDecisionTimeTerSec: 0.18,
+          adjustedAccuracyPc: 0.88,
+          rawAccuracyPc: 0.88,
+          trialCount: 43,
+        },
+        psychometrics: psycho,
+        telemetry: null,
+        telemetryInput: null,
+        displayRefreshHz: 60,
+        rawMedianRtMs: 300,
+        baselineCiiForRci: null,
+        retestIndex: 0,
+      });
+    });
+
+    const firstCii = zZeroResults[0]!.compositeCii;
+    const firstPct = zZeroResults[0]!.agePercentile;
+    for (const res of zZeroResults) {
+      expect(res.compositeCii).toBe(firstCii);
+      expect(res.agePercentile).toBe(firstPct);
+      expect(res.agePercentile).toBeGreaterThanOrEqual(1);
+      expect(res.agePercentile).toBeLessThanOrEqual(99);
+    }
+  });
+
+  it('prevents empty-trial score inflation and NaN corruption in buildFullCompositeReport', () => {
+    const psycho = computePsychometricScores({
+      Q1_CFQ: 2,
+      Q2_MAAS: 2,
+      Q3_MMI: 2,
+      Q4_ASRS: 2,
+      Q5_DISC: 2,
+      Q6_RES: 2,
+    });
+
+    const emptyReport = buildFullCompositeReport({
+      sessionId: 'empty-ses',
+      createdAtIso: '2026-11-20T12:00:00.000Z',
+      ageBracket: '25-34',
+      rawTrials: [],
+      prospectiveMemory: {
+        encodingDurationMs: 2500,
+        gateOnsetPerfMs: 1000,
+        firstTapTarget: 'TIMEOUT',
+        selfCorrectedToSeal: false,
+        decisionLatencyMs: 15001,
+        status: 'FAIL_TIMEOUT',
+        score: 20,
+      },
+      psychometrics: psycho,
+      telemetry: null,
+      telemetryInput: null,
+      baselineCiiForRci: null,
+      retestIndex: 0,
+    });
+
+    expect(Number.isFinite(emptyReport.compositeCii)).toBe(true);
+    expect(Number.isFinite(emptyReport.agePercentile)).toBe(true);
+    expect(emptyReport.ezDiffusion.trialCount).toBe(0);
+    expect(emptyReport.ezDiffusion.driftRateV).toBe(0);
+    // Neutralized empty SART/PVT scores must NOT inflate to 80+
+    expect(emptyReport.axes.inhib.objectiveScore).toBeLessThan(60);
+    expect(emptyReport.axes.vigil.objectiveScore).toBeLessThan(60);
+
+    // Aligns isDeviated with displayed Math.round(finalScore) < 50
+    for (const axis of Object.values(emptyReport.axes)) {
+      expect(axis.isDeviated).toBe(axis.finalScore < 50);
+    }
+
+    // NaN resilience
+    const nanReport = synthesizeFromComponentMetrics({
+      ...emptyReport,
+      createdAtIso: '2026-11-20T12:00:00.000Z',
+      ageBracket: '25-34',
+      exGaussian: { ...emptyReport.exGaussian, tauEffectiveMs: NaN },
+      ezDiffusion: { ...emptyReport.ezDiffusion, driftRateV: NaN, boundarySeparationA: NaN },
+      baselineCiiForRci: null,
+      retestIndex: 0,
+    });
+    expect(Number.isFinite(nanReport.compositeCii)).toBe(true);
+    expect(Number.isFinite(nanReport.agePercentile)).toBe(true);
+  });
+
+  it('scores SART No-Go taps in 950–1000ms consistently as commission errors', () => {
+    const metrics = computeSartMetrics([
+      {
+        sessionId: 'sart-975',
+        module: 'SART',
+        trialIndex: 0,
+        isCalibration: false,
+        stimulusValue: '4',
+        trialCondition: 'SART_GO',
+        expectedResponse: 'TAP',
+        actualResponse: 'TAP',
+        isCorrect: true,
+        tOnsetPerfMs: 0,
+        tTouchPerfMs: 975,
+        rtMs: 975,
+        isAnticipatory: false,
+        isMicroLapse: false,
+        isOutlierTimeout: false,
+        displayRefreshHz: 60,
+      },
+      {
+        sessionId: 'sart-975',
+        module: 'SART',
+        trialIndex: 1,
+        isCalibration: false,
+        stimulusValue: '3',
+        trialCondition: 'SART_NOGO',
+        expectedResponse: 'WITHHOLD',
+        actualResponse: 'TAP',
+        isCorrect: false,
+        tOnsetPerfMs: 1000,
+        tTouchPerfMs: 1975,
+        rtMs: 975,
+        isAnticipatory: false,
+        isMicroLapse: false,
+        isOutlierTimeout: false,
+        displayRefreshHz: 60,
+      },
+    ]);
+
+    expect(metrics.commissionErrors).toBe(1);
+    expect(metrics.commissionErrorPercent).toBe(100);
+    expect(metrics.omissionErrors).toBe(0);
+    expect(metrics.medianGoRtMs).toBe(975);
   });
 });

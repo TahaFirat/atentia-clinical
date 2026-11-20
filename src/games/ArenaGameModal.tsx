@@ -1,12 +1,11 @@
 import React, { useState } from 'react';
 import {
+  Activity,
   ArrowRight,
-  Award,
   CheckCircle2,
   Eye,
   Play,
   RotateCcw,
-  Sparkles,
   X,
 } from 'lucide-react';
 import { getGameById } from './gameCatalog';
@@ -36,19 +35,48 @@ import { playVictoryChord } from '../services/soundService';
 import type { ArenaGameId, ExerciseSessionRecord } from '../types/protocol';
 import type { AppLocale } from '../types/scoring';
 
+export interface ArenaGameResultPayload {
+  scorePoints: number;
+  accuracyPercent: number;
+  durationSec: number;
+  medianRtMs?: number;
+}
+
+export function buildArenaExerciseRecord(params: {
+  gameId: ArenaGameId;
+  dayNumber: number;
+  result: ArenaGameResultPayload;
+  completedAtEpochMs?: number;
+}): ExerciseSessionRecord {
+  const completedAt = params.completedAtEpochMs ?? Date.now();
+  const metrics: Record<string, number> = {
+    scorePoints: params.result.scorePoints,
+    accuracyPercent: params.result.accuracyPercent,
+    durationSec: params.result.durationSec,
+  };
+  if (
+    typeof params.result.medianRtMs === 'number' &&
+    Number.isFinite(params.result.medianRtMs)
+  ) {
+    metrics.medianRtMs = Math.round(params.result.medianRtMs);
+  }
+  return {
+    id: `arena-${params.gameId.toLowerCase()}-${completedAt}`,
+    dayNumber: params.dayNumber,
+    exerciseType: params.gameId,
+    durationSec: params.result.durationSec,
+    primaryScorePercent: params.result.accuracyPercent,
+    metrics,
+    completedAtEpochMs: completedAt,
+  };
+}
+
 interface ArenaGameModalProps {
   gameId: ArenaGameId;
   dayNumber: number;
-  currentLevel: number;
-  highScore: number;
   initialVariantSeed?: number;
   locale: AppLocale;
-  onFinishSession: (
-    record: ExerciseSessionRecord,
-    earnedXp: number,
-    nextLevel: number,
-    newHighScore: number
-  ) => Promise<void>;
+  onFinishSession: (record: ExerciseSessionRecord) => Promise<void>;
   onClose: () => void;
 }
 
@@ -66,7 +94,7 @@ const GameVisualMiniPreview: React.FC<{
             1 ✓
           </span>
           <span className="text-xs font-bold text-muted">→</span>
-          <span className="clinical-metric rounded-lg bg-accent px-2.5 py-1 text-xs font-extrabold text-white shadow-sm">
+          <span className="clinical-metric rounded-lg bg-actionFill px-2.5 py-1 text-xs font-extrabold text-white shadow-sm">
             2 🎯
           </span>
           <span className="text-xs font-bold text-muted">→</span>
@@ -266,10 +294,10 @@ const GameVisualMiniPreview: React.FC<{
       return (
         <div className="flex items-center justify-center gap-1.5 text-xs font-extrabold">
           <span className="rounded-lg border border-indigo-500/40 bg-card px-2 py-1 text-ink">
-            ← 🍎 💎
+            ← 🍎 🔷
           </span>
           <span className="rounded-lg bg-fuchsia-600 px-2.5 py-1 text-white shadow-sm">
-            💎 → {isTr ? 'SOL ✓' : 'LEFT ✓'}
+            🔷 → {isTr ? 'SOL ✓' : 'LEFT ✓'}
           </span>
           <span className="rounded-lg border border-fuchsia-500/40 bg-card px-2 py-1 text-ink">
             ⚡ 🌿 →
@@ -330,8 +358,6 @@ const GameVisualMiniPreview: React.FC<{
 export const ArenaGameModal: React.FC<ArenaGameModalProps> = ({
   gameId,
   dayNumber,
-  currentLevel,
-  highScore,
   initialVariantSeed = 1,
   locale,
   onFinishSession,
@@ -340,51 +366,31 @@ export const ArenaGameModal: React.FC<ArenaGameModalProps> = ({
   const meta = getGameById(gameId);
   const [stage, setStage] = useState<'INTRO' | 'PLAYING' | 'RESULT'>('INTRO');
   const [seed, setSeed] = useState(initialVariantSeed);
-  const [activeLevel, setActiveLevel] = useState(currentLevel);
-  const [result, setResult] = useState<{
-    scorePoints: number;
-    accuracyPercent: number;
-    durationSec: number;
-    leveledUp: boolean;
-    earnedXp: number;
-  } | null>(null);
+  const [result, setResult] = useState<ArenaGameResultPayload | null>(null);
+  const activeTier = 1;
 
-  const handleGameComplete = (res: {
-    scorePoints: number;
-    accuracyPercent: number;
-    durationSec: number;
-  }) => {
+  const handleGameComplete = (res: ArenaGameResultPayload) => {
     playVictoryChord();
-    const leveledUp = res.accuracyPercent >= 78;
-    const earnedXp = Math.max(40, Math.round(res.scorePoints * 0.35));
-    setResult({
-      ...res,
-      leveledUp,
-      earnedXp,
-    });
+    setResult(res);
     setStage('RESULT');
   };
 
+  const savingRef = React.useRef(false);
+
   const persistAndContinue = async (replayAfter: boolean) => {
-    if (!result) return;
-    const nextLv = result.leveledUp ? activeLevel + 1 : activeLevel;
-    const best = Math.max(highScore, result.scorePoints);
-    const rec: ExerciseSessionRecord = {
-      id: `arena-${gameId.toLowerCase()}-${Date.now()}`,
+    if (!result || savingRef.current) return;
+    savingRef.current = true;
+    const rec = buildArenaExerciseRecord({
+      gameId,
       dayNumber,
-      exerciseType: gameId,
-      durationSec: result.durationSec,
-      primaryScorePercent: result.accuracyPercent,
-      metrics: {
-        scorePoints: result.scorePoints,
-        levelPlayed: activeLevel,
-        earnedXp: result.earnedXp,
-      },
-      completedAtEpochMs: Date.now(),
-    };
-    await onFinishSession(rec, result.earnedXp, nextLv, best);
+      result,
+    });
+    try {
+      await onFinishSession(rec);
+    } finally {
+      savingRef.current = false;
+    }
     if (replayAfter) {
-      setActiveLevel(nextLv);
       setSeed((s) => s + 17);
       setResult(null);
       setStage('PLAYING');
@@ -395,6 +401,9 @@ export const ArenaGameModal: React.FC<ArenaGameModalProps> = ({
 
   return (
     <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={meta.title[locale]}
       className="fixed inset-0 z-50 flex flex-col bg-surface text-ink"
       style={{
         paddingTop: 'max(16px, env(safe-area-inset-top))',
@@ -407,8 +416,8 @@ export const ArenaGameModal: React.FC<ArenaGameModalProps> = ({
         {/* Top Bar */}
         <header className="flex items-center justify-between pb-2">
           <div className="flex items-center gap-2">
-            <span className="rounded-full bg-accentSoft px-3 py-1 text-xs font-extrabold text-accent">
-              {locale === 'tr' ? `Seviye ${activeLevel}` : `Level ${activeLevel}`}
+            <span className="clinical-badge">
+              {locale === 'tr' ? `Gün ${dayNumber}` : `Day ${dayNumber}`}
             </span>
             <span className="text-[14px] font-extrabold text-ink">
               {meta.title[locale]}
@@ -428,12 +437,12 @@ export const ArenaGameModal: React.FC<ArenaGameModalProps> = ({
         {stage === 'INTRO' && (
           <>
             <main className="my-auto overflow-y-auto py-2">
-              <div className="app-card p-5 text-center">
+              <div className="clinical-card p-5 text-center">
                 <div
                   className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl text-white shadow-md"
                   style={{ backgroundColor: meta.accentHex }}
                 >
-                  <Sparkles className="h-7 w-7" />
+                  <Activity className="h-7 w-7" />
                 </div>
 
                 <h1 className="mt-3.5 text-[23px] font-extrabold tracking-tight text-ink">
@@ -458,7 +467,7 @@ export const ArenaGameModal: React.FC<ArenaGameModalProps> = ({
 
                 <div className="mt-3.5 rounded-2xl border-2 border-accent/25 bg-accentSoft p-3.5 text-left">
                   <div className="text-xs font-extrabold uppercase tracking-wide text-accent">
-                    {locale === 'tr' ? 'Nasıl Oynanır?' : 'How to Play'}
+                    {locale === 'tr' ? 'Nasıl Uygulanır?' : 'Protocol Instructions'}
                   </div>
                   <p className="mt-1 text-[14.5px] font-bold leading-relaxed text-ink">
                     {meta.howToPlay[locale]}
@@ -478,10 +487,7 @@ export const ArenaGameModal: React.FC<ArenaGameModalProps> = ({
                 </div>
 
                 <div className="mt-3.5 flex items-center justify-between rounded-xl bg-surface px-4 py-2.5 text-xs font-bold text-muted">
-                  <span>
-                    {locale === 'tr' ? 'En Yüksek Skorun:' : 'Personal Best:'}{' '}
-                    <strong className="clinical-metric text-ink">{highScore}</strong>
-                  </span>
+                  <span>{meta.citation}</span>
                   <span>{meta.durationLabel[locale]}</span>
                 </div>
               </div>
@@ -491,10 +497,10 @@ export const ArenaGameModal: React.FC<ArenaGameModalProps> = ({
               <button
                 type="button"
                 onClick={() => setStage('PLAYING')}
-                className="primary-cta flex w-full items-center justify-center gap-2 py-4 text-[17px] font-extrabold"
+                className="clinical-cta flex w-full items-center justify-center gap-2 py-4 text-[17px] font-extrabold"
               >
                 <Play className="h-5 w-5 fill-current" />
-                <span>{locale === 'tr' ? 'Anladım, Başlat!' : 'Got It, Play Now!'}</span>
+                <span>{locale === 'tr' ? 'Anladım, Başlat!' : 'Got It, Start Training'}</span>
               </button>
             </footer>
           </>
@@ -506,7 +512,7 @@ export const ArenaGameModal: React.FC<ArenaGameModalProps> = ({
             {gameId === 'SCHULTE_GRID' && (
               <SchulteGridGame
                 key={seed}
-                level={activeLevel}
+                level={activeTier}
                 variantSeed={seed}
                 locale={locale}
                 onCompleteGame={handleGameComplete}
@@ -515,7 +521,7 @@ export const ArenaGameModal: React.FC<ArenaGameModalProps> = ({
             {gameId === 'MEMORY_MATRIX' && (
               <MemoryMatrixGame
                 key={seed}
-                level={activeLevel}
+                level={activeTier}
                 variantSeed={seed}
                 locale={locale}
                 onCompleteGame={handleGameComplete}
@@ -524,7 +530,7 @@ export const ArenaGameModal: React.FC<ArenaGameModalProps> = ({
             {gameId === 'SEQUENCE_TRAIL' && (
               <SequenceTrailGame
                 key={seed}
-                level={activeLevel}
+                level={activeTier}
                 variantSeed={seed}
                 locale={locale}
                 onCompleteGame={handleGameComplete}
@@ -533,7 +539,7 @@ export const ArenaGameModal: React.FC<ArenaGameModalProps> = ({
             {gameId === 'TWIN_FINDER' && (
               <TwinFinderGame
                 key={seed}
-                level={activeLevel}
+                level={activeTier}
                 variantSeed={seed}
                 locale={locale}
                 onCompleteGame={handleGameComplete}
@@ -542,7 +548,7 @@ export const ArenaGameModal: React.FC<ArenaGameModalProps> = ({
             {gameId === 'STROOP_CLASH' && (
               <StroopClashGame
                 key={seed}
-                level={activeLevel}
+                level={activeTier}
                 variantSeed={seed}
                 locale={locale}
                 onCompleteGame={handleGameComplete}
@@ -551,7 +557,7 @@ export const ArenaGameModal: React.FC<ArenaGameModalProps> = ({
             {gameId === 'FLANKER_SWARM' && (
               <FlankerSwarmGame
                 key={seed}
-                level={activeLevel}
+                level={activeTier}
                 variantSeed={seed}
                 locale={locale}
                 onCompleteGame={handleGameComplete}
@@ -560,7 +566,7 @@ export const ArenaGameModal: React.FC<ArenaGameModalProps> = ({
             {gameId === 'ODD_ONE_OUT' && (
               <OddOneOutGame
                 key={seed}
-                level={activeLevel}
+                level={activeTier}
                 variantSeed={seed}
                 locale={locale}
                 onCompleteGame={handleGameComplete}
@@ -569,7 +575,7 @@ export const ArenaGameModal: React.FC<ArenaGameModalProps> = ({
             {gameId === 'SYMBOL_SNAP' && (
               <SymbolSnapGame
                 key={seed}
-                level={activeLevel}
+                level={activeTier}
                 variantSeed={seed}
                 locale={locale}
                 onCompleteGame={handleGameComplete}
@@ -578,7 +584,7 @@ export const ArenaGameModal: React.FC<ArenaGameModalProps> = ({
             {gameId === 'IMPULSE_SHIELD' && (
               <ImpulseShieldGame
                 key={seed}
-                level={activeLevel}
+                level={activeTier}
                 variantSeed={seed}
                 locale={locale}
                 onCompleteGame={handleGameComplete}
@@ -587,7 +593,7 @@ export const ArenaGameModal: React.FC<ArenaGameModalProps> = ({
             {gameId === 'MIND_SCALE' && (
               <MindScaleGame
                 key={seed}
-                level={activeLevel}
+                level={activeTier}
                 variantSeed={seed}
                 locale={locale}
                 onCompleteGame={handleGameComplete}
@@ -596,7 +602,7 @@ export const ArenaGameModal: React.FC<ArenaGameModalProps> = ({
             {gameId === 'RULE_SHIFTER' && (
               <RuleShifterGame
                 key={seed}
-                level={activeLevel}
+                level={activeTier}
                 variantSeed={seed}
                 locale={locale}
                 onCompleteGame={handleGameComplete}
@@ -605,7 +611,7 @@ export const ArenaGameModal: React.FC<ArenaGameModalProps> = ({
             {gameId === 'PATH_FINDER' && (
               <PathFinderGame
                 key={seed}
-                level={activeLevel}
+                level={activeTier}
                 variantSeed={seed}
                 locale={locale}
                 onCompleteGame={handleGameComplete}
@@ -614,7 +620,7 @@ export const ArenaGameModal: React.FC<ArenaGameModalProps> = ({
             {gameId === 'COLOR_CASCADE' && (
               <ColorCascadeGame
                 key={seed}
-                level={activeLevel}
+                level={activeTier}
                 variantSeed={seed}
                 locale={locale}
                 onCompleteGame={handleGameComplete}
@@ -623,7 +629,7 @@ export const ArenaGameModal: React.FC<ArenaGameModalProps> = ({
             {gameId === 'DIGIT_SPAN' && (
               <DigitSpanGame
                 key={seed}
-                level={activeLevel}
+                level={activeTier}
                 variantSeed={seed}
                 locale={locale}
                 onCompleteGame={handleGameComplete}
@@ -632,7 +638,7 @@ export const ArenaGameModal: React.FC<ArenaGameModalProps> = ({
             {gameId === 'PERIPHERAL_RADAR' && (
               <PeripheralRadarGame
                 key={seed}
-                level={activeLevel}
+                level={activeTier}
                 variantSeed={seed}
                 locale={locale}
                 onCompleteGame={handleGameComplete}
@@ -641,7 +647,7 @@ export const ArenaGameModal: React.FC<ArenaGameModalProps> = ({
             {gameId === 'FOCUS_STUDIO' && (
               <FocusStudioGame
                 key={seed}
-                level={activeLevel}
+                level={activeTier}
                 variantSeed={seed}
                 locale={locale}
                 onCompleteGame={handleGameComplete}
@@ -650,55 +656,60 @@ export const ArenaGameModal: React.FC<ArenaGameModalProps> = ({
           </>
         )}
 
-        {/* STAGE 3: REWARDING POST-GAME SUMMARY */}
+        {/* STAGE 3: CLINICAL POST-SESSION SUMMARY */}
         {stage === 'RESULT' && result && (
           <>
             <main className="my-auto py-4">
-              <div className="app-card p-6 text-center">
+              <div className="clinical-card p-6 text-center">
                 <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-optimalSoft text-optimal">
-                  {result.leveledUp ? (
-                    <Award className="h-9 w-9" />
-                  ) : (
-                    <CheckCircle2 className="h-9 w-9" />
-                  )}
+                  <CheckCircle2 className="h-9 w-9" />
                 </div>
 
-                {result.leveledUp && (
-                  <div className="mt-3 inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-3.5 py-1 text-xs font-extrabold text-amber-600">
-                    <Sparkles className="h-3.5 w-3.5" />
-                    <span>
-                      {locale === 'tr'
-                        ? `Seviye Atladın! → Seviye ${activeLevel + 1}`
-                        : `Level Up! → Level ${activeLevel + 1}`}
-                    </span>
-                  </div>
-                )}
-
-                <h2 className="mt-2 text-[24px] font-extrabold text-ink">
-                  {locale === 'tr' ? 'Harika Antrenman!' : 'Awesome Workout!'}
+                <h2 className="mt-3 text-[24px] font-extrabold text-ink">
+                  {locale === 'tr' ? 'Egzersiz Tamamlandı' : 'Training Complete'}
                 </h2>
+                <p className="mt-1 text-xs font-semibold text-muted">
+                  {meta.title[locale]}
+                </p>
 
-                <div className="clinical-metric mt-3 text-[46px] font-extrabold text-accent">
-                  +{result.earnedXp} XP
+                <div className="clinical-metric mt-3 text-[44px] font-extrabold text-optimal">
+                  %{result.accuracyPercent}
+                </div>
+                <div className="text-xs font-bold uppercase tracking-wider text-muted">
+                  {locale === 'tr' ? 'Doğruluk Oranı' : 'Accuracy %'}
                 </div>
 
-                <div className="mt-5 grid grid-cols-2 gap-3 rounded-2xl bg-surface p-4">
+                <div
+                  className={`mt-5 grid gap-3 rounded-2xl bg-surface p-4 ${
+                    result.medianRtMs !== undefined ? 'grid-cols-3' : 'grid-cols-2'
+                  }`}
+                >
                   <div>
                     <div className="text-xs font-bold text-muted">
-                      {locale === 'tr' ? 'Oyun Skoru' : 'Game Score'}
+                      {locale === 'tr' ? 'Skor' : 'Score'}
                     </div>
-                    <div className="clinical-metric mt-0.5 text-[22px] font-extrabold text-ink">
+                    <div className="clinical-metric mt-0.5 text-[20px] font-extrabold text-ink">
                       {result.scorePoints}
                     </div>
                   </div>
                   <div>
                     <div className="text-xs font-bold text-muted">
-                      {locale === 'tr' ? 'Doğruluk' : 'Accuracy'}
+                      {locale === 'tr' ? 'Süre' : 'Duration'}
                     </div>
-                    <div className="clinical-metric mt-0.5 text-[22px] font-extrabold text-optimal">
-                      %{result.accuracyPercent}
+                    <div className="clinical-metric mt-0.5 text-[20px] font-extrabold text-accent">
+                      {result.durationSec} {locale === 'tr' ? 'sn' : 's'}
                     </div>
                   </div>
+                  {result.medianRtMs !== undefined && (
+                    <div>
+                      <div className="text-xs font-bold text-muted">
+                        {locale === 'tr' ? 'Medyan Tepki' : 'Median RT'}
+                      </div>
+                      <div className="clinical-metric mt-0.5 text-[20px] font-extrabold text-ink">
+                        {Math.round(result.medianRtMs)} ms
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
             </main>
@@ -709,7 +720,7 @@ export const ArenaGameModal: React.FC<ArenaGameModalProps> = ({
                 onClick={() => {
                   void persistAndContinue(false);
                 }}
-                className="primary-cta flex w-full items-center justify-center gap-2 py-4 text-[16px] font-extrabold"
+                className="clinical-cta flex w-full items-center justify-center gap-2 py-4 text-[16px] font-extrabold"
               >
                 <span>
                   {locale === 'tr' ? 'Kaydet ve Devam Et' : 'Save & Continue'}
@@ -727,8 +738,8 @@ export const ArenaGameModal: React.FC<ArenaGameModalProps> = ({
                 <RotateCcw className="h-4 w-4 text-accent" />
                 <span>
                   {locale === 'tr'
-                    ? 'Farklı Varyasyonla Tekrar Oyna'
-                    : 'Play Another Procedural Variant'}
+                    ? 'Farklı Varyasyonla Tekrarla'
+                    : 'Run Another Variant'}
                 </span>
               </button>
             </footer>

@@ -132,7 +132,7 @@ export const FocusStudioGame: React.FC<ActiveGameProps> = ({
               setStudioTab('BREATH');
             }}
             className={`inline-flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-[13.5px] font-extrabold ${
-              studioTab === 'BREATH' ? 'bg-accent text-white shadow-sm' : 'text-muted'
+              studioTab === 'BREATH' ? 'bg-actionFill text-white shadow-sm' : 'text-muted'
             }`}
           >
             <Wind className="h-4 w-4" />
@@ -146,7 +146,7 @@ export const FocusStudioGame: React.FC<ActiveGameProps> = ({
               setStudioTab('POMODORO');
             }}
             className={`inline-flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-[13.5px] font-extrabold ${
-              studioTab === 'POMODORO' ? 'bg-accent text-white shadow-sm' : 'text-muted'
+              studioTab === 'POMODORO' ? 'bg-actionFill text-white shadow-sm' : 'text-muted'
             }`}
           >
             <Timer className="h-4 w-4" />

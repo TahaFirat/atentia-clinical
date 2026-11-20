@@ -22,7 +22,7 @@ function applyThemeToDocument(theme: AppTheme): void {
   if (typeof document === 'undefined') return;
   document.documentElement.setAttribute('data-theme', theme);
   const metaTheme = document.querySelector('meta[name="theme-color"]');
-  const bgHex = theme === 'dark' ? '#0A0A0A' : '#F7F7F5';
+  const bgHex = theme === 'dark' ? '#0B1220' : '#F4F7FB';
   if (metaTheme) {
     metaTheme.setAttribute('content', bgHex);
   }
@@ -45,11 +45,20 @@ interface I18nContextValue {
 const I18nContext = createContext<I18nContextValue | null>(null);
 
 export const I18nProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [locale, setLocaleState] = useState<AppLocale>(() => detectSystemLocale());
+  const [locale, setLocaleState] = useState<AppLocale>(() => {
+    const initial = detectSystemLocale();
+    if (typeof document !== 'undefined') {
+      document.documentElement.lang = initial;
+    }
+    return initial;
+  });
   const [theme, setThemeState] = useState<AppTheme>('light');
 
   useEffect(() => {
     let active = true;
+    if (typeof document !== 'undefined') {
+      document.documentElement.lang = locale;
+    }
     void (async () => {
       try {
         const [savedLocale, savedTheme] = await Promise.all([
@@ -73,6 +82,9 @@ export const I18nProvider: React.FC<{ children: React.ReactNode }> = ({ children
         document.documentElement.lang = resolvedLocale;
         applyThemeToDocument(resolvedTheme);
       } catch {
+        if (typeof document !== 'undefined') {
+          document.documentElement.lang = detectSystemLocale();
+        }
         applyThemeToDocument('light');
       }
     })();

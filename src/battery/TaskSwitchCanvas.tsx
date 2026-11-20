@@ -6,6 +6,12 @@ import {
 import { generateTaskSwitchSequence } from './sequenceGenerators';
 import type { RawTrialRecord } from '../types/battery';
 
+const PAD_X = 22;
+const BTN_GAP = 14;
+const BTN_H = 112;
+const BTN_BOTTOM_MARGIN = 28;
+const HITBOX_SLOP_PX = 16;
+
 interface TaskSwitchCanvasProps {
   sessionId: string;
   badgeLabel: string;
@@ -71,14 +77,71 @@ export const TaskSwitchCanvas: React.FC<TaskSwitchCanvasProps> = React.memo(
       let leftFlashUntil = 0;
       let rightFlashUntil = 0;
       let finished = false;
+      let destroyed = false;
+      let completeTimerId: number | null = null;
 
       const finalizeSwitch = (finalHz: number) => {
-        if (finished) return;
+        if (finished || destroyed) return;
         finished = true;
-        window.setTimeout(() => {
+        completeTimerId = window.setTimeout(() => {
+          completeTimerId = null;
+          if (destroyed) return;
           onCompleteRef.current(recorded, finalHz || initialHz);
         }, 0);
       };
+
+      const submitChoice = (chosenSide: 'LEFT' | 'RIGHT', eventPerfMs: number) => {
+        if (finished || destroyed || phase !== 'STIMULUS' || !onsetCapturedForTrial) return;
+
+        if (chosenSide === 'LEFT') {
+          leftFlashUntil = eventPerfMs + 95;
+        } else {
+          rightFlashUntil = eventPerfMs + 95;
+        }
+
+        const currentItem = sequence[trialIdx]!;
+        const rtMs = Math.max(0, Math.round(eventPerfMs - stimOnsetMs));
+        const isAnticipatory = rtMs < 100;
+        const isCorrect = !isAnticipatory && chosenSide === currentItem.expectedResponse;
+
+        recorded.push({
+          sessionId,
+          module: 'TASK_SWITCH',
+          trialIndex: trialIdx,
+          isCalibration: false,
+          stimulusValue: currentItem.digit,
+          trialCondition: currentItem.condition,
+          activeRule: currentItem.rule,
+          expectedResponse: currentItem.expectedResponse,
+          actualResponse: chosenSide,
+          isCorrect,
+          tOnsetPerfMs: stimOnsetMs,
+          tTouchPerfMs: eventPerfMs,
+          rtMs,
+          isAnticipatory,
+          isMicroLapse: false,
+          isOutlierTimeout: false,
+          displayRefreshHz: runner.getEstimatedHz() || initialHz,
+        });
+
+        trialIdx += 1;
+        phase = 'ITI_220';
+        phaseStartMs = eventPerfMs;
+      };
+
+      const onKeyDown = (ev: KeyboardEvent) => {
+        if (ev.repeat || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+        let side: 'LEFT' | 'RIGHT' | null = null;
+        if (ev.code === 'ArrowLeft' || ev.key === 'ArrowLeft' || ev.code === 'KeyA') {
+          side = 'LEFT';
+        } else if (ev.code === 'ArrowRight' || ev.key === 'ArrowRight' || ev.code === 'KeyD') {
+          side = 'RIGHT';
+        }
+        if (side === null) return;
+        ev.preventDefault();
+        submitChoice(side, performance.now());
+      };
+      window.addEventListener('keydown', onKeyDown);
 
       runner.start(
         (ctx, w, h, nowMs, hz, colors) => {
@@ -91,7 +154,7 @@ export const TaskSwitchCanvas: React.FC<TaskSwitchCanvasProps> = React.memo(
           ctx.fillStyle = colors.bgPrimary;
           ctx.fillRect(0, 0, w, h);
 
-          const padX = 22;
+          const padX = PAD_X;
           const topY = 34;
 
           ctx.fillStyle = colors.accentPrimary;
@@ -140,8 +203,7 @@ export const TaskSwitchCanvas: React.FC<TaskSwitchCanvasProps> = React.memo(
             y: number,
             title: string,
             isActive: boolean,
-            activeFill: string,
-            activeSoft: string
+            activeFill: string
           ) => {
             const boxH = 44;
             const lit = isActive && phase !== 'ITI_220';
@@ -157,25 +219,19 @@ export const TaskSwitchCanvas: React.FC<TaskSwitchCanvasProps> = React.memo(
             ctx.textAlign = 'left';
             const dot = lit ? '●  ' : '○  ';
             ctx.fillText(`${dot}${title}`, padX + 16, y + 27, w - padX * 2 - 32);
-
-            if (activeSoft && !lit) {
-              // keep reference tidy
-            }
           };
 
           drawRulePill(
             ruleTop + 10,
             ruleParityTitle,
             isParityActive,
-            colors.accentPrimary,
-            colors.accentSoft
+            colors.accentPrimary
           );
           drawRulePill(
             ruleTop + 62,
             ruleMagnitudeTitle,
             !isParityActive,
-            colors.signalOptimal,
-            colors.signalOptimalSoft
+            colors.signalOptimal
           );
 
           // Center Stimulus Card
@@ -240,10 +296,10 @@ export const TaskSwitchCanvas: React.FC<TaskSwitchCanvasProps> = React.memo(
           }
 
           // Dynamic Clear Bottom Left / Right Choice Buttons!
-          const gap = 14;
+          const gap = BTN_GAP;
           const btnW = (w - padX * 2 - gap) / 2;
-          const btnH = 112;
-          const btnTop = h - btnH - 28;
+          const btnH = BTN_H;
+          const btnTop = h - btnH - BTN_BOTTOM_MARGIN;
           const leftX = padX;
           const rightX = padX + btnW + gap;
 
@@ -306,47 +362,24 @@ export const TaskSwitchCanvas: React.FC<TaskSwitchCanvasProps> = React.memo(
         },
         (touchPerfMs, logicalX, logicalY, width, height) => {
           if (finished || phase !== 'STIMULUS' || !onsetCapturedForTrial) return;
-          if (logicalY < height * 0.45) return;
-
-          const chosenSide: 'LEFT' | 'RIGHT' = logicalX < width / 2 ? 'LEFT' : 'RIGHT';
-          if (chosenSide === 'LEFT') {
-            leftFlashUntil = touchPerfMs + 95;
-          } else {
-            rightFlashUntil = touchPerfMs + 95;
+          const btnTop = height - BTN_H - BTN_BOTTOM_MARGIN;
+          if (logicalY < btnTop - HITBOX_SLOP_PX) return;
+          if (logicalX < PAD_X - HITBOX_SLOP_PX || logicalX > width - PAD_X + HITBOX_SLOP_PX) {
+            return;
           }
 
-          const currentItem = sequence[trialIdx]!;
-          const rtMs = Math.max(0, Math.round(touchPerfMs - stimOnsetMs));
-          const isAnticipatory = rtMs < 100;
-          const isCorrect = !isAnticipatory && chosenSide === currentItem.expectedResponse;
-
-          recorded.push({
-            sessionId,
-            module: 'TASK_SWITCH',
-            trialIndex: trialIdx,
-            isCalibration: false,
-            stimulusValue: currentItem.digit,
-            trialCondition: currentItem.condition,
-            activeRule: currentItem.rule,
-            expectedResponse: currentItem.expectedResponse,
-            actualResponse: chosenSide,
-            isCorrect,
-            tOnsetPerfMs: stimOnsetMs,
-            tTouchPerfMs: touchPerfMs,
-            rtMs,
-            isAnticipatory,
-            isMicroLapse: false,
-            isOutlierTimeout: false,
-            displayRefreshHz: runner.getEstimatedHz() || initialHz,
-          });
-
-          trialIdx += 1;
-          phase = 'ITI_220';
-          phaseStartMs = touchPerfMs;
+          const chosenSide: 'LEFT' | 'RIGHT' = logicalX < width / 2 ? 'LEFT' : 'RIGHT';
+          submitChoice(chosenSide, touchPerfMs);
         }
       );
 
       return () => {
+        destroyed = true;
+        if (completeTimerId !== null) {
+          window.clearTimeout(completeTimerId);
+          completeTimerId = null;
+        }
+        window.removeEventListener('keydown', onKeyDown);
         runner.destroy();
       };
     }, [

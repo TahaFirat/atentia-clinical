@@ -94,7 +94,7 @@ export const PsychometricScaleScreen: React.FC<PsychometricScaleScreenProps> = (
 
         <div className="h-2.5 w-full overflow-hidden rounded-full bg-elevated">
           <div
-            className="clinical-transition h-full rounded-full bg-accent"
+            className="clinical-transition h-full rounded-full bg-actionFill"
             style={{ width: `${progressPercent}%` }}
           />
         </div>
@@ -133,7 +133,7 @@ export const PsychometricScaleScreen: React.FC<PsychometricScaleScreenProps> = (
                 <span
                   className={`flex h-6 w-6 items-center justify-center rounded-full border ${
                     selected
-                      ? 'border-accent bg-accent text-white'
+                      ? 'border-accent bg-actionFill text-white'
                       : 'border-hairline bg-surface'
                   }`}
                 >

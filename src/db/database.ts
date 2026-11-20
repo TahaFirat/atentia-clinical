@@ -1,6 +1,8 @@
 import Dexie, { type Table } from 'dexie';
 import { Preferences } from '@capacitor/preferences';
 import { LocalNotifications } from '@capacitor/local-notifications';
+import { clearFocusShieldStorage } from '../focus/focusShieldStore';
+import { nativeShieldService } from '../services/nativeShieldService';
 import type { RawTrialRecord } from '../types/battery';
 import type {
   AssessmentSessionRecord,
@@ -37,12 +39,29 @@ export class AtentiaDatabase extends Dexie {
 
 export const db = new AtentiaDatabase();
 
+function stripLegacyGamificationFields(
+  record: UserProfileRecord & Record<string, unknown>
+): UserProfileRecord {
+  const {
+    totalXp: _totalXp,
+    currentStreak: _currentStreak,
+    unlockedWorkoutDay: _unlockedWorkoutDay,
+    lastCompletedWorkoutDay: _lastCompletedWorkoutDay,
+    gameLevels: _gameLevels,
+    gameHighScores: _gameHighScores,
+    ...clean
+  } = record;
+  return clean;
+}
+
 export async function ensureUserProfile(
   defaultLocale: 'tr' | 'en'
 ): Promise<UserProfileRecord> {
   const existing = await db.userProfile.get(PRIMARY_PROFILE_ID);
   if (existing) {
-    return existing;
+    return stripLegacyGamificationFields(
+      existing as UserProfileRecord & Record<string, unknown>
+    );
   }
   const fresh: UserProfileRecord = {
     id: PRIMARY_PROFILE_ID,
@@ -60,9 +79,71 @@ export async function ensureUserProfile(
   return fresh;
 }
 
+const EXPLICIT_LOCAL_STORAGE_KEYS = new Set<string>([
+  'atentia_focus_shield_v1',
+  'atentia_opal_focus_v1',
+  'atentia_locale_v1',
+  'atentia_theme_v1',
+  'atentia_entitlement_cache_v1',
+  'atentia_daily_save_goal_min_v1',
+]);
+
+function getSafeLocalStorage(): Storage | null {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      return window.localStorage;
+    }
+    if (
+      typeof globalThis !== 'undefined' &&
+      'localStorage' in globalThis &&
+      globalThis.localStorage
+    ) {
+      return globalThis.localStorage;
+    }
+  } catch {
+    // Ignore SecurityError / disabled storage in restricted contexts
+  }
+  return null;
+}
+
+function clearAtentiaLocalStorageKeys(): void {
+  const storage = getSafeLocalStorage();
+  if (!storage) {
+    return;
+  }
+
+  const keysToRemove = new Set<string>(EXPLICIT_LOCAL_STORAGE_KEYS);
+
+  try {
+    const len = storage.length;
+    for (let i = 0; i < len; i += 1) {
+      const key = storage.key(i);
+      if (!key) continue;
+      if (
+        key.startsWith('atentia_') ||
+        key.startsWith('CapacitorStorage.atentia_') ||
+        EXPLICIT_LOCAL_STORAGE_KEYS.has(key)
+      ) {
+        keysToRemove.add(key);
+      }
+    }
+  } catch {
+    // Ignore SecurityError / enumeration failures; explicit keys still get removed below
+  }
+
+  for (const key of keysToRemove) {
+    try {
+      storage.removeItem(key);
+    } catch {
+      // Ignore per-key removal errors
+    }
+  }
+}
+
 /**
  * KVKK Article 7 & GDPR Article 17 Atomic Local Erasure:
- * Permanently clears all IndexedDB tables, Capacitor Preferences, and pending LocalNotifications.
+ * Permanently clears all IndexedDB tables, localStorage focus/app keys,
+ * Capacitor Preferences, pending LocalNotifications, and active native OS shields/schedules.
  */
 export async function wipeAllUserData(): Promise<void> {
   await db.transaction(
@@ -89,7 +170,14 @@ export async function wipeAllUserData(): Promise<void> {
     }
   );
 
-  await Preferences.clear();
+  await clearFocusShieldStorage();
+  clearAtentiaLocalStorageKeys();
+
+  try {
+    await Preferences.clear();
+  } catch {
+    // Ignore when Preferences web impl runs in SSR/Node without window
+  }
 
   try {
     const pending = await LocalNotifications.getPending();
@@ -98,5 +186,17 @@ export async function wipeAllUserData(): Promise<void> {
     }
   } catch {
     // Ignore when notification permission is unavailable on web
+  }
+
+  try {
+    await nativeShieldService.stopBlockingSession();
+  } catch {
+    // Ignore native shield stop failures in web/restricted environments
+  }
+
+  try {
+    await nativeShieldService.syncSchedules([]);
+  } catch {
+    // Ignore native schedule clear failures in web/restricted environments
   }
 }

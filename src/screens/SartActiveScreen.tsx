@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { App as CapApp } from '@capacitor/app';
-import { ArrowRight, CheckCircle2, Hand, XOctagon } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CheckCircle2, Hand, XOctagon } from 'lucide-react';
 import { WarmupCanvas, SartCanvas } from '../battery/SartCanvas';
+import { useBatteryBackgroundGuard } from '../hooks/useBatteryBackgroundGuard';
 import { useI18n } from '../i18n/I18nProvider';
 import {
   setChronometryHapticsLock,
@@ -11,6 +11,7 @@ import type { RawTrialRecord } from '../types/battery';
 
 interface SartActiveScreenProps {
   sessionId: string;
+  onCancel?: () => void;
   onCompleteSart: (
     warmupTrials: RawTrialRecord[],
     sartTrials: RawTrialRecord[],
@@ -20,6 +21,7 @@ interface SartActiveScreenProps {
 
 export const SartActiveScreen: React.FC<SartActiveScreenProps> = ({
   sessionId,
+  onCancel,
   onCompleteSart,
 }) => {
   const { t } = useI18n();
@@ -33,6 +35,8 @@ export const SartActiveScreen: React.FC<SartActiveScreenProps> = ({
   const [countdownNum, setCountdownNum] = useState<number>(3);
   const [warmupTrials, setWarmupTrials] = useState<RawTrialRecord[]>([]);
   const [detectedHz, setDetectedHz] = useState<number>(60);
+  const [warmupRestartNotice, setWarmupRestartNotice] = useState<boolean>(false);
+  const [warmupInstanceKey, setWarmupInstanceKey] = useState<number>(0);
   const [restartNotice, setRestartNotice] = useState<boolean>(false);
   const [runInstanceKey, setRunInstanceKey] = useState<number>(0);
 
@@ -68,42 +72,37 @@ export const SartActiveScreen: React.FC<SartActiveScreenProps> = ({
     };
   }, [phase, runInstanceKey]);
 
-  // Background interruption protection (@capacitor/app)
-  useEffect(() => {
-    if (phase !== 'RUNNING_25S') return;
-    let listenerHandle: { remove: () => Promise<void> } | null = null;
+  // Background interruption protection for 4-second warmup
+  useBatteryBackgroundGuard(phase === 'WARMUP_4S', () => {
+    setWarmupRestartNotice(true);
+    setWarmupInstanceKey((prev) => prev + 1);
+    setPhase('WARMUP_INTRO');
+  });
 
-    void CapApp.addListener('appStateChange', ({ isActive }) => {
-      if (!isActive) {
-        setRestartNotice(true);
-        setRunInstanceKey((prev) => prev + 1);
-        setPhase('SART_INTRO');
-      }
-    }).then((h) => {
-      listenerHandle = h;
-    });
-
-    const onVisibility = () => {
-      if (document.visibilityState === 'hidden') {
-        setRestartNotice(true);
-        setRunInstanceKey((prev) => prev + 1);
-        setPhase('SART_INTRO');
-      }
-    };
-    document.addEventListener('visibilitychange', onVisibility);
-
-    return () => {
-      document.removeEventListener('visibilitychange', onVisibility);
-      if (listenerHandle) {
-        void listenerHandle.remove();
-      }
-    };
-  }, [phase]);
+  // Background interruption protection for 3-2-1 countdown and 25-second SART block
+  useBatteryBackgroundGuard(
+    phase === 'COUNTDOWN_321' || phase === 'RUNNING_25S',
+    () => {
+      setRestartNotice(true);
+      setRunInstanceKey((prev) => prev + 1);
+      setPhase('SART_INTRO');
+    }
+  );
 
   if (phase === 'WARMUP_INTRO') {
     return (
       <div className="safe-screen mx-auto flex max-w-lg flex-col justify-between bg-surface text-ink">
-        <header className="flex items-center justify-between">
+        <header className="flex flex-wrap items-center justify-between gap-2">
+          {onCancel && (
+            <button
+              type="button"
+              onClick={onCancel}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-hairline bg-card px-3 py-1.5 text-[13px] font-bold text-ink shadow-sm"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              <span>{t.common.cancel}</span>
+            </button>
+          )}
           <span className="rounded-full bg-accentSoft px-3.5 py-1.5 text-xs font-bold text-accent">
             {t.battery.warmupBadge}
           </span>
@@ -112,7 +111,7 @@ export const SartActiveScreen: React.FC<SartActiveScreenProps> = ({
         <main className="my-auto space-y-5 py-4">
           <div className="app-card p-6 text-center">
             <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-accentSoft">
-              <div className="h-10 w-10 rounded-full bg-accent shadow-md" />
+              <div className="h-10 w-10 rounded-full bg-actionFill shadow-md" />
             </div>
             <h1 className="mt-5 text-[23px] font-extrabold leading-tight text-ink">
               {t.battery.warmupTitle}
@@ -125,12 +124,21 @@ export const SartActiveScreen: React.FC<SartActiveScreenProps> = ({
               <span>{t.battery.warmupInstruction}</span>
             </div>
           </div>
+
+          {warmupRestartNotice && (
+            <div className="rounded-2xl border border-caution bg-cautionSoft p-3.5 text-[13.5px] font-bold text-caution">
+              {t.common.warmupInterruptedNotice}
+            </div>
+          )}
         </main>
 
         <footer>
           <button
             type="button"
-            onClick={() => setPhase('WARMUP_4S')}
+            onClick={() => {
+              setWarmupRestartNotice(false);
+              setPhase('WARMUP_4S');
+            }}
             className="primary-cta flex w-full items-center justify-center gap-2 py-4 text-[16px] font-extrabold"
           >
             <span>{t.common.readyStartBtn}</span>
@@ -144,6 +152,7 @@ export const SartActiveScreen: React.FC<SartActiveScreenProps> = ({
   if (phase === 'WARMUP_4S') {
     return (
       <WarmupCanvas
+        key={warmupInstanceKey}
         sessionId={sessionId}
         badgeLabel={t.battery.warmupBadge}
         instructionText={t.battery.warmupInstruction}
@@ -160,10 +169,22 @@ export const SartActiveScreen: React.FC<SartActiveScreenProps> = ({
   if (phase === 'SART_INTRO') {
     return (
       <div className="safe-screen mx-auto flex max-w-lg flex-col justify-between bg-surface text-ink">
-        <header className="flex items-center justify-between">
-          <span className="rounded-full bg-accentSoft px-3.5 py-1.5 text-xs font-bold text-accent">
-            {t.battery.sartBadge}
-          </span>
+        <header className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            {onCancel && (
+              <button
+                type="button"
+                onClick={onCancel}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-hairline bg-card px-3 py-1.5 text-[13px] font-bold text-ink shadow-sm"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                <span>{t.common.cancel}</span>
+              </button>
+            )}
+            <span className="rounded-full bg-accentSoft px-3.5 py-1.5 text-xs font-bold text-accent">
+              {t.battery.sartBadge}
+            </span>
+          </div>
           <span className="clinical-metric text-xs font-bold text-muted">
             {detectedHz}Hz
           </span>
@@ -245,7 +266,7 @@ export const SartActiveScreen: React.FC<SartActiveScreenProps> = ({
     return (
       <div className="safe-screen flex flex-col items-center justify-center bg-surface text-ink">
         <div className="text-[15px] font-bold text-muted">{t.battery.countdownTitle}</div>
-        <div className="clinical-metric mt-4 flex h-28 w-28 items-center justify-center rounded-full bg-accent text-[54px] font-extrabold text-white shadow-cta">
+        <div className="clinical-metric mt-4 flex h-28 w-28 items-center justify-center rounded-full bg-actionFill text-[54px] font-extrabold text-white shadow-cta">
           {countdownNum}
         </div>
         <div className="mt-5 text-[15px] font-extrabold text-deviation">

@@ -1,11 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDown,
-  Flame,
   Lock,
   Radar,
   RotateCcw,
-  Sparkles,
   Unlock,
 } from 'lucide-react';
 import { triggerLightClinicalHaptic } from '../services/hapticsService';
@@ -357,12 +355,11 @@ export const PathFinderGame: React.FC<ActiveGameProps> = ({
           <span className="clinical-metric text-[14px] font-extrabold text-ink">
             {locale === 'tr' ? `Tur ${wave} / ${totalWaves}` : `Wave ${wave} / ${totalWaves}`}
           </span>
-          <span className="inline-flex items-center gap-1 rounded-full bg-cyan-500/15 px-3 py-0.5 text-xs font-extrabold text-cyan-600 dark:text-cyan-400">
-            <Flame className="h-3.5 w-3.5" />
-            <span>x{combo}</span>
+          <span className="clinical-badge">
+            <span>{puzzle.gridDim}×{puzzle.gridDim}</span>
           </span>
           <span className="clinical-metric text-[15px] font-extrabold text-accent">
-            {score} XP
+            {score} {locale === 'tr' ? 'puan' : 'pts'}
           </span>
         </div>
 
@@ -492,10 +489,10 @@ const CASCADE_ITEMS: readonly CascadeItemDef[] = [
     chipCls: 'border-rose-500/35 bg-rose-500/12 text-rose-600 dark:text-rose-300',
   },
   {
-    id: 'CRYSTAL',
-    icon: '💎',
-    tr: 'Kristal',
-    en: 'Crystal',
+    id: 'PRISM',
+    icon: '🔷',
+    tr: 'Prizma',
+    en: 'Prism',
     chipCls: 'border-sky-500/35 bg-sky-500/12 text-sky-600 dark:text-sky-300',
   },
   {
@@ -513,10 +510,10 @@ const CASCADE_ITEMS: readonly CascadeItemDef[] = [
     chipCls: 'border-emerald-500/35 bg-emerald-500/12 text-emerald-600 dark:text-emerald-300',
   },
   {
-    id: 'FLAME',
-    icon: '🔥',
-    tr: 'Ateş',
-    en: 'Fire',
+    id: 'WAVE',
+    icon: '🌊',
+    tr: 'Dalga',
+    en: 'Wave',
     chipCls: 'border-orange-500/35 bg-orange-500/12 text-orange-600 dark:text-orange-300',
   },
   {
@@ -636,7 +633,6 @@ export const ColorCascadeGame: React.FC<ActiveGameProps> = ({
   }, [remainingSec, hits, misses, score, onCompleteGame]);
 
   const frontItem = conveyor[0] ?? activePool[0]!;
-  const isFever = combo >= 5;
 
   const handleSort = useCallback(
     (side: 'LEFT' | 'RIGHT') => {
@@ -717,18 +713,13 @@ export const ColorCascadeGame: React.FC<ActiveGameProps> = ({
           <span className="clinical-metric text-[15px] font-extrabold text-ink">
             ⏱ {remainingSec}s
           </span>
-          <span
-            className={`inline-flex items-center gap-1 rounded-full px-3 py-0.5 text-xs font-extrabold transition-transform ${
-              isFever
-                ? 'scale-105 bg-fuchsia-600 text-white shadow-sm'
-                : 'bg-fuchsia-500/15 text-fuchsia-600 dark:text-fuchsia-400'
-            }`}
-          >
-            <Flame className="h-3.5 w-3.5" />
-            <span>{isFever ? `FEVER x${combo}` : `x${combo}`}</span>
+          <span className="clinical-badge">
+            <span>
+              {hits} {locale === 'tr' ? 'Ayıklanan' : 'Sorted'}
+            </span>
           </span>
           <span className="clinical-metric text-[15px] font-extrabold text-accent">
-            {score} XP
+            {score} {locale === 'tr' ? 'puan' : 'pts'}
           </span>
         </div>
 
@@ -780,9 +771,7 @@ export const ColorCascadeGame: React.FC<ActiveGameProps> = ({
                 ? 'translate-x-3 border-optimal ring-2 ring-optimal/40'
                 : gateFlash === 'ERR'
                   ? 'border-deviation ring-2 ring-deviation/50'
-                  : isFever
-                    ? 'border-fuchsia-500 shadow-lg ring-2 ring-fuchsia-500/30'
-                    : 'border-accent/40'
+                  : 'border-accent/40'
           }`}
         >
           <span className="text-[52px] leading-none">{frontItem.icon}</span>
@@ -1025,14 +1014,13 @@ export const DigitSpanGame: React.FC<ActiveGameProps> = ({
           <span className="clinical-metric text-[14px] font-extrabold text-ink">
             {locale === 'tr' ? `Tur ${wave} / ${totalWaves}` : `Wave ${wave} / ${totalWaves}`}
           </span>
-          <span className="inline-flex items-center gap-1 rounded-full bg-purple-500/15 px-3 py-0.5 text-xs font-extrabold text-purple-600 dark:text-purple-300">
-            <Sparkles className="h-3.5 w-3.5" />
+          <span className="clinical-badge">
             <span>
-              {rawDigits.length} {locale === 'tr' ? 'Hane' : 'Digits'} · x{combo}
+              {rawDigits.length} {locale === 'tr' ? 'Hane' : 'Digits'}
             </span>
           </span>
           <span className="clinical-metric text-[15px] font-extrabold text-accent">
-            {score} XP
+            {score} {locale === 'tr' ? 'puan' : 'pts'}
           </span>
         </div>
 
@@ -1331,12 +1319,12 @@ export const PeripheralRadarGame: React.FC<ActiveGameProps> = ({
               ? `Tarama ${sweep} / ${totalSweeps}`
               : `Sweep ${sweep} / ${totalSweeps}`}
           </span>
-          <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/15 px-3 py-0.5 text-xs font-extrabold text-sky-600 dark:text-sky-400">
+          <span className="clinical-badge">
             <Radar className="h-3.5 w-3.5" />
-            <span>UFOV x{combo}</span>
+            <span>UFOV · {correctTaps}</span>
           </span>
           <span className="clinical-metric text-[15px] font-extrabold text-accent">
-            {score} XP
+            {score} {locale === 'tr' ? 'puan' : 'pts'}
           </span>
         </div>
 

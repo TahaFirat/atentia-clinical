@@ -4,15 +4,15 @@ const config: CapacitorConfig = {
   appId: 'ch.atentia.clinical',
   appName: 'ATENTIA',
   webDir: 'dist',
-  backgroundColor: '#F7F7F5',
+  backgroundColor: '#F4F7FB',
   ios: {
     contentInset: 'never',
     preferredContentMode: 'mobile',
-    backgroundColor: '#F7F7F5',
+    backgroundColor: '#F4F7FB',
     limitsNavigationsToAppBoundDomains: true,
   },
   android: {
-    backgroundColor: '#F7F7F5',
+    backgroundColor: '#F4F7FB',
     allowMixedContent: false,
     captureInput: true,
     webContentsDebuggingEnabled: false,
@@ -21,17 +21,22 @@ const config: CapacitorConfig = {
     SplashScreen: {
       launchShowDuration: 900,
       launchAutoHide: true,
-      backgroundColor: '#F7F7F5',
+      backgroundColor: '#F4F7FB',
       showSpinner: false,
     },
     StatusBar: {
       style: 'LIGHT',
-      backgroundColor: '#F7F7F5',
+      backgroundColor: '#F4F7FB',
       overlaysWebView: false,
+    },
+    SystemBars: {
+      insetsHandling: 'css',
+      style: 'LIGHT',
+      hidden: false,
     },
     LocalNotifications: {
       smallIcon: 'ic_stat_atentia_seal',
-      iconColor: '#111111',
+      iconColor: '#2563EB',
     },
   },
 };

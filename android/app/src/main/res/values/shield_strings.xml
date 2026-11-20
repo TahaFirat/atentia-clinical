@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shield_brand_header">ATENTIA CLINICAL</string>
+    <string name="shield_status_active">FOCUS SHIELD ACTIVE</string>
+    <string name="shield_status_strict">STRICT PROTOCOL ACTIVE</string>
+    <string name="shield_headline_template">%1$s is paused</string>
+    <string name="shield_app_fallback">This application</string>
+    <string name="shield_session_label_default">Clinical Focus Protocol</string>
+    <string name="shield_remaining_label">REMAINING BLOCK TIME</string>
+    <string name="shield_countdown_placeholder">00:00</string>
+    <string name="shield_guidance_body">Your attention is protected during this clinical focus block. Take one measured breath and return to intentional work.</string>
+    <string name="shield_strict_note">Strict protocol is enabled. Blocked applications remain paused until the active interval completes.</string>
+    <string name="shield_cta_return">Return to Atentia</string>
+    <string name="shield_cta_home">Go to Home Screen</string>
+    <string name="shield_picker_title">Select Apps to Shield</string>
+    <string name="shield_picker_confirm">Confirm Selection</string>
+    <string name="shield_picker_cancel">Cancel</string>
+    <string name="shield_notif_channel_name">Atentia Focus Shield</string>
+    <string name="shield_notif_channel_desc">Maintains active clinical app-blocking sessions and scheduled focus intervals.</string>
+    <string name="shield_notif_title_active">Focus Shield Active</string>
+    <string name="shield_notif_body_active">Monitoring %1$d shielded apps for %2$s.</string>
+    <string name="shield_notif_title_standby">Focus Schedule Armed</string>
+    <string name="shield_notif_body_standby">Waiting for your next scheduled focus interval.</string>
+    <string name="shield_notif_overlay_missing_title">Overlay Permission Required</string>
+    <string name="shield_notif_overlay_missing_body">%1$s was opened during a focus block. Grant Display Over Other Apps to show the full intercept screen.</string>
+</resources>

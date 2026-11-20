@@ -6,6 +6,10 @@ import {
 import { generatePvtIsiSequenceMs } from './sequenceGenerators';
 import type { RawTrialRecord } from '../types/battery';
 
+const BLOCK_BUDGET_MS = 25000;
+const MAX_BLOCK_MS = 28500;
+const ABSOLUTE_CAP_MS = 29500;
+
 interface PvtCanvasProps {
   sessionId: string;
   badgeLabel: string;
@@ -53,12 +57,45 @@ export const PvtCanvas: React.FC<PvtCanvasProps> = React.memo(
       let stimOnsetMs = 0;
       let frozenRtMs = 0;
       let tapFlashUntil = 0;
+      let currentTargetIsi = isis[0] ?? 2200;
       let finished = false;
+      let destroyed = false;
+      let completeTimerId: number | null = null;
+
+      const computeAdaptedNormalIsi = (idx: number, elapsedMs: number): number => {
+        const baseIsi = isis[idx] ?? 2200;
+        const remainingCount = Math.max(1, isis.length - idx);
+        let remainingIsiSum = 0;
+        for (let i = idx; i < isis.length; i += 1) {
+          remainingIsiSum += isis[i] ?? 2200;
+        }
+        const estimatedWorkMs = remainingCount * 700;
+        const remainingBudget = Math.max(0, BLOCK_BUDGET_MS - elapsedMs);
+        if (remainingIsiSum + estimatedWorkMs > remainingBudget) {
+          const availableIsiBudget = Math.max(
+            remainingCount * 1100,
+            remainingBudget - estimatedWorkMs
+          );
+          const scale = availableIsiBudget / Math.max(1, remainingIsiSum);
+          return Math.max(1100, Math.min(baseIsi, Math.round(baseIsi * scale)));
+        }
+        return baseIsi;
+      };
+
+      const computeFalseStartRetryIsi = (idx: number, elapsedMs: number): number => {
+        const remainingCount = Math.max(1, isis.length - idx);
+        const remainingBudget = Math.max(0, 26500 - elapsedMs);
+        const perStimAllow = Math.floor((remainingBudget - remainingCount * 700) / remainingCount);
+        const scaledBase = Math.round(currentTargetIsi * 0.6);
+        return Math.max(1000, Math.min(1800, scaledBase, Math.max(1000, perStimAllow)));
+      };
 
       const finalizePvt = (finalHz: number) => {
-        if (finished) return;
+        if (finished || destroyed) return;
         finished = true;
-        window.setTimeout(() => {
+        completeTimerId = window.setTimeout(() => {
+          completeTimerId = null;
+          if (destroyed) return;
           onCompleteRef.current(recorded, finalHz || initialHz);
         }, 0);
       };
@@ -113,11 +150,11 @@ export const PvtCanvas: React.FC<PvtCanvasProps> = React.memo(
           ctx.font = '600 13px "Plus Jakarta Sans", sans-serif';
           ctx.fillText(ruleBottomText, w / 2, topY + 74, w - 44);
 
-          if ((elapsedMs >= 25000 && state !== 'COUNTER_ACTIVE') || stimIdx >= isis.length) {
-            finalizePvt(hz);
-            return;
-          }
-          if (elapsedMs >= 26500) {
+          if (
+            stimIdx >= isis.length ||
+            (elapsedMs >= MAX_BLOCK_MS && state !== 'COUNTER_ACTIVE') ||
+            elapsedMs >= ABSOLUTE_CAP_MS
+          ) {
             finalizePvt(hz);
             return;
           }
@@ -128,10 +165,8 @@ export const PvtCanvas: React.FC<PvtCanvasProps> = React.memo(
           const boxX = (w - boxW) / 2;
           const boxY = h * 0.44 - boxH / 2;
 
-          const currentIsi = isis[stimIdx] ?? 2200;
-
           if (state === 'WAITING_ISI') {
-            if (nowMs - stateStartMs >= currentIsi) {
+            if (nowMs - stateStartMs >= currentTargetIsi) {
               state = 'COUNTER_ACTIVE';
               drawRoundedRect(ctx, boxX, boxY, boxW, boxH, 28);
               ctx.fillStyle = colors.signalOptimalSoft;
@@ -176,13 +211,16 @@ export const PvtCanvas: React.FC<PvtCanvasProps> = React.memo(
                 tOnsetPerfMs: stimOnsetMs,
                 tTouchPerfMs: null,
                 rtMs: 1500,
-                isiMs: currentIsi,
+                isiMs: currentTargetIsi,
                 isAnticipatory: false,
                 isMicroLapse: true,
                 isOutlierTimeout: true,
                 displayRefreshHz: hz || initialHz,
               });
               stimIdx += 1;
+              if (stimIdx < isis.length) {
+                currentTargetIsi = computeAdaptedNormalIsi(stimIdx, elapsedMs);
+              }
               state = 'WAITING_ISI';
               stateStartMs = nowMs;
             } else {
@@ -217,6 +255,9 @@ export const PvtCanvas: React.FC<PvtCanvasProps> = React.memo(
 
             if (nowMs - stateStartMs >= 380) {
               stimIdx += 1;
+              if (stimIdx < isis.length) {
+                currentTargetIsi = computeAdaptedNormalIsi(stimIdx, elapsedMs);
+              }
               state = 'WAITING_ISI';
               stateStartMs = nowMs;
             }
@@ -235,6 +276,7 @@ export const PvtCanvas: React.FC<PvtCanvasProps> = React.memo(
             ctx.fillText(falseStartText, w / 2, boxY + boxH / 2, boxW - 24);
 
             if (nowMs - stateStartMs >= 450) {
+              currentTargetIsi = computeFalseStartRetryIsi(stimIdx, elapsedMs);
               state = 'WAITING_ISI';
               stateStartMs = nowMs;
             }
@@ -260,9 +302,8 @@ export const PvtCanvas: React.FC<PvtCanvasProps> = React.memo(
           ctx.fillText(touchZoneSub, w / 2, padTop + padHeight / 2 + 20);
         },
         (touchPerfMs) => {
-          if (finished) return;
+          if (finished || destroyed) return;
           tapFlashUntil = touchPerfMs + 90;
-          const currentIsi = isis[stimIdx] ?? 2200;
 
           if (state === 'WAITING_ISI') {
             recorded.push({
@@ -278,7 +319,7 @@ export const PvtCanvas: React.FC<PvtCanvasProps> = React.memo(
               tOnsetPerfMs: stateStartMs,
               tTouchPerfMs: touchPerfMs,
               rtMs: null,
-              isiMs: currentIsi,
+              isiMs: currentTargetIsi,
               isAnticipatory: true,
               isMicroLapse: false,
               isOutlierTimeout: false,
@@ -305,7 +346,7 @@ export const PvtCanvas: React.FC<PvtCanvasProps> = React.memo(
                 tOnsetPerfMs: stimOnsetMs,
                 tTouchPerfMs: touchPerfMs,
                 rtMs: rawRt,
-                isiMs: currentIsi,
+                isiMs: currentTargetIsi,
                 isAnticipatory: true,
                 isMicroLapse: false,
                 isOutlierTimeout: false,
@@ -330,7 +371,7 @@ export const PvtCanvas: React.FC<PvtCanvasProps> = React.memo(
               tOnsetPerfMs: stimOnsetMs,
               tTouchPerfMs: touchPerfMs,
               rtMs: winsorizedRt,
-              isiMs: currentIsi,
+              isiMs: currentTargetIsi,
               isAnticipatory: false,
               isMicroLapse: rawRt > 355,
               isOutlierTimeout: rawRt > 1500,
@@ -344,6 +385,11 @@ export const PvtCanvas: React.FC<PvtCanvasProps> = React.memo(
       );
 
       return () => {
+        destroyed = true;
+        if (completeTimerId !== null) {
+          window.clearTimeout(completeTimerId);
+          completeTimerId = null;
+        }
         runner.destroy();
       };
     }, [

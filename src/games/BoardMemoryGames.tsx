@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Flame, Sparkles, Star } from 'lucide-react';
+import { Star } from 'lucide-react';
 import { triggerLightClinicalHaptic } from '../services/hapticsService';
 import { playHitChime, playMissTone } from '../services/soundService';
 import type { AppLocale } from '../types/scoring';
@@ -12,6 +12,7 @@ export interface ActiveGameProps {
     scorePoints: number;
     accuracyPercent: number;
     durationSec: number;
+    medianRtMs?: number;
   }) => void;
 }
 
@@ -145,12 +146,13 @@ export const SchulteGridGame: React.FC<ActiveGameProps> = ({
           <div className="clinical-metric text-[15px] font-extrabold text-ink">
             ⏱ {Math.max(0, 45 - elapsedSec)}s
           </div>
-          <div className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-3 py-0.5 text-xs font-extrabold text-amber-600">
-            <Flame className="h-3.5 w-3.5" />
-            <span>x{combo}</span>
+          <div className="clinical-badge">
+            <span>
+              {boardCount} {locale === 'tr' ? 'Tablo' : 'Grids'}
+            </span>
           </div>
           <div className="clinical-metric text-[15px] font-extrabold text-accent">
-            {score} XP
+            {score} {locale === 'tr' ? 'puan' : 'pts'}
           </div>
         </div>
 
@@ -161,7 +163,7 @@ export const SchulteGridGame: React.FC<ActiveGameProps> = ({
             <span className="text-[14px] font-bold text-ink">
               {locale === 'tr' ? 'ŞİMDİ DOKUN:' : 'TAP NOW:'}
             </span>
-            <span className="clinical-metric inline-flex h-10 min-w-[44px] items-center justify-center rounded-xl bg-accent px-3 text-[22px] font-extrabold text-white shadow-sm">
+            <span className="clinical-metric inline-flex h-10 min-w-[44px] items-center justify-center rounded-xl bg-actionFill px-3 text-[22px] font-extrabold text-white shadow-sm">
               {currentTarget}
             </span>
           </div>
@@ -315,7 +317,7 @@ export const MemoryMatrixGame: React.FC<ActiveGameProps> = ({
             {span} {locale === 'tr' ? 'Kare' : 'Tiles'}
           </span>
           <span className="clinical-metric text-[15px] font-extrabold text-accent">
-            {score} XP
+            {score} {locale === 'tr' ? 'puan' : 'pts'}
           </span>
         </div>
 
@@ -327,8 +329,8 @@ export const MemoryMatrixGame: React.FC<ActiveGameProps> = ({
                 : '👀 Memorize the Green Tiles!'
               : phase === 'RECALL'
                 ? locale === 'tr'
-                  ? `✨ Hatırladığın ${targets.size} Kareye Dokun!`
-                  : `✨ Tap All ${targets.size} Tiles You Saw!`
+                  ? `Hatırladığın ${targets.size} Kareye Dokun!`
+                  : `Tap All ${targets.size} Tiles You Saw!`
                 : locale === 'tr'
                   ? 'Harika! Sonraki Desen Geliyor...'
                   : 'Nice! Next Pattern Loading...'}
@@ -508,7 +510,7 @@ export const SequenceTrailGame: React.FC<ActiveGameProps> = ({
                 : '➡️ SAME ORDER'}
           </span>
           <span className="clinical-metric text-[15px] font-extrabold text-accent">
-            {score} XP
+            {score} {locale === 'tr' ? 'puan' : 'pts'}
           </span>
         </div>
 
@@ -523,8 +525,8 @@ export const SequenceTrailGame: React.FC<ActiveGameProps> = ({
                   ? '🔄 SONDAN BAŞA Doğru Sırayla Dokun!'
                   : '🔄 Tap in REVERSE Order (Last to First)!'
                 : locale === 'tr'
-                  ? '✨ Yandığı Sırayla Tek Tek Dokun!'
-                  : '✨ Tap in the Exact Same Order!'}
+                  ? 'Yandığı Sırayla Tek Tek Dokun!'
+                  : 'Tap in the Exact Same Order!'}
           </div>
         </div>
       </div>
@@ -681,12 +683,13 @@ export const TwinFinderGame: React.FC<ActiveGameProps> = ({
           <span className="clinical-metric text-[15px] font-extrabold text-ink">
             ⏱ {remainingSec}s
           </span>
-          <span className="inline-flex items-center gap-1 rounded-full bg-pink-500/15 px-3 py-0.5 text-xs font-extrabold text-pink-600">
-            <Sparkles className="h-3.5 w-3.5" />
-            <span>x{combo}</span>
+          <span className="clinical-badge">
+            <span>
+              {hits} {locale === 'tr' ? 'Eşleşme' : 'Pairs'}
+            </span>
           </span>
           <span className="clinical-metric text-[15px] font-extrabold text-accent">
-            {score} XP
+            {score} {locale === 'tr' ? 'puan' : 'pts'}
           </span>
         </div>
 
@@ -711,7 +714,7 @@ export const TwinFinderGame: React.FC<ActiveGameProps> = ({
               onClick={() => handleCardTap(c)}
               className={`flex h-24 items-center justify-center gap-1 rounded-2xl border-2 text-[24px] font-extrabold transition-all active:scale-95 ${
                 isSel
-                  ? 'scale-105 border-accent bg-accent text-white shadow-lg'
+                  ? 'scale-105 border-accent bg-actionFill text-white shadow-lg'
                   : `${palette.cls} bg-card shadow-sm`
               }`}
             >

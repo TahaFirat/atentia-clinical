@@ -4,37 +4,43 @@
 
 :root,
 [data-theme='light'] {
-  --bg-primary: #F3F6FC;
+  --bg-primary: #F4F7FB;
   --bg-card: #FFFFFF;
-  --bg-elevated: #EAF0FA;
+  --bg-elevated: #EBF1F8;
   --text-primary: #0F172A;
   --text-secondary: #334155;
+  --text-muted: #475569;
   --border-hairline: #CBD5E1;
-  --action-fill: #4F46E5;
+  --action-fill: #1D4ED8;
   --action-text: #FFFFFF;
-  --accent-primary: #4F46E5;
-  --accent-soft: #EEF2FF;
-  --signal-optimal: #059669;
+  --accent-primary: #2563EB;
+  --accent-soft: #EFF6FF;
+  --accent-secondary: #0F766E;
+  --accent-secondary-soft: #E6F7F5;
+  --signal-optimal: #047857;
   --signal-optimal-soft: #ECFDF5;
-  --signal-caution: #D97706;
+  --signal-caution: #92400E;
   --signal-caution-soft: #FFFBEB;
-  --signal-deviation: #E11D48;
+  --signal-deviation: #BE123C;
   --signal-deviation-soft: #FFF1F2;
-  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, sans-serif;
-  --font-mono: 'JetBrains Mono', 'SF Mono', 'Roboto Mono', ui-monospace, monospace;
+  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', 'Roboto Mono', Menlo, Consolas, 'Liberation Mono', monospace;
 }
 
 [data-theme='dark'] {
-  --bg-primary: #070B14;
-  --bg-card: #0F172A;
-  --bg-elevated: #17223B;
+  --bg-primary: #0B1220;
+  --bg-card: #131D31;
+  --bg-elevated: #1B2842;
   --text-primary: #F8FAFC;
   --text-secondary: #CBD5E1;
-  --border-hairline: #243453;
-  --action-fill: #6366F1;
+  --text-muted: #94A3B8;
+  --border-hairline: #253552;
+  --action-fill: #2563EB;
   --action-text: #FFFFFF;
-  --accent-primary: #818CF8;
-  --accent-soft: rgba(99, 102, 241, 0.18);
+  --accent-primary: #60A5FA;
+  --accent-soft: rgba(59, 130, 246, 0.18);
+  --accent-secondary: #2DD4BF;
+  --accent-secondary-soft: rgba(45, 212, 191, 0.16);
   --signal-optimal: #34D399;
   --signal-optimal-soft: rgba(16, 185, 129, 0.16);
   --signal-caution: #FBBF24;
@@ -75,6 +81,7 @@ body {
   padding-right: max(20px, env(safe-area-inset-right));
 }
 
+.clinical-card,
 .app-card {
   background-color: var(--bg-card);
   border: 1px solid var(--border-hairline);
@@ -82,40 +89,51 @@ body {
   box-shadow: 0 4px 20px -4px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0.04);
 }
 
-.opal-obsidian-card {
-  background: linear-gradient(145deg, #070A12 0%, #0F172A 54%, #111C2D 100%);
-  border: 1px solid rgba(148, 163, 184, 0.2);
+.clinical-hero-surface {
+  background: linear-gradient(145deg, #0F172A 0%, #162B4D 56%, #1E3A8A 100%);
+  color: #F8FAFC;
+  border: 1px solid rgba(148, 163, 184, 0.24);
   border-radius: 24px;
-  box-shadow: 0 18px 40px -12px rgba(2, 6, 23, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  box-shadow: 0 16px 36px -12px rgba(15, 23, 42, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
+.clinical-cta,
 .primary-cta {
-  background: linear-gradient(135deg, #4F46E5 0%, #2563EB 100%);
+  background: linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%);
   color: #FFFFFF;
   border-radius: 16px;
   font-weight: 700;
-  box-shadow: 0 10px 24px -6px rgba(79, 70, 229, 0.38);
+  box-shadow: 0 10px 24px -6px rgba(37, 99, 235, 0.36);
   transition: transform 120ms ease, box-shadow 150ms ease, opacity 150ms ease;
 }
 
+.clinical-cta:active,
 .primary-cta:active {
   transform: scale(0.985);
 }
 
-.opal-cta {
-  background: linear-gradient(135deg, #10B981 0%, #0EA5E9 52%, #4F46E5 100%);
-  color: #FFFFFF;
-  border-radius: 18px;
-  font-weight: 800;
-  box-shadow: 0 14px 30px -8px rgba(16, 185, 129, 0.42), 0 4px 12px rgba(14, 165, 233, 0.25);
-  transition: transform 120ms ease, box-shadow 150ms ease, opacity 150ms ease;
+.clinical-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  border-radius: 9999px;
+  padding: 0.25rem 0.75rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: 0.01em;
+  background-color: var(--accent-soft);
+  color: var(--accent-primary);
+  border: 1px solid var(--border-hairline);
 }
 
-.opal-cta:active {
-  transform: scale(0.985);
+.clinical-badge-teal {
+  background-color: var(--accent-secondary-soft);
+  color: var(--accent-secondary);
 }
 
 .frosted-nav {
+  background-color: color-mix(in srgb, var(--bg-card) 85%, transparent);
   backdrop-filter: saturate(180%) blur(20px);
   -webkit-backdrop-filter: saturate(180%) blur(20px);
 }
@@ -133,4 +151,15 @@ body {
   transition-property: opacity, border-color, background-color, color, transform, box-shadow;
   transition-duration: 160ms;
   transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* WCAG AA: white text on light signal fills in dark theme -> dark ink */
+[data-theme='dark'] .text-white.bg-optimal,
+[data-theme='dark'] .text-white.bg-deviation,
+[data-theme='dark'] .text-white.bg-caution,
+[data-theme='dark'] .text-white.bg-accentSecondary,
+[data-theme='dark'] .text-white[class*='bg-optimal/'],
+[data-theme='dark'] .text-white[class*='bg-deviation/'],
+[data-theme='dark'] .text-white[class*='bg-caution/'] {
+  color: #0B1220;
 }

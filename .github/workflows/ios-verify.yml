@@ -1,0 +1,143 @@
+name: ATENTIA iOS Non-Uploading Verification
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ios-verify-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify-ios-build:
+    name: Web Build, Cap Sync & Unsigned Xcode Build (App + Extensions)
+    runs-on: macos-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: 1. Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: 2. Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: 3. Install, Typecheck, Test, Build & Sync Capacitor iOS
+        run: |
+          npm ci
+          npm run typecheck
+          npm test
+          npm run build
+          npx cap sync ios
+
+      - name: 4. Select Xcode 16+ / 26 & Verify Targets + Plist Syntax
+        run: |
+          SELECTED_XCODE=$(ls -d /Applications/Xcode_26*.app /Applications/Xcode_16*.app 2>/dev/null | sort -V | tail -n 1 || true)
+          if [ -n "$SELECTED_XCODE" ]; then
+            echo "Selecting Xcode: $SELECTED_XCODE"
+            sudo xcode-select -s "$SELECTED_XCODE/Contents/Developer"
+          fi
+          xcodebuild -version
+
+          for plist_file in \
+            ios/App/App/Info.plist \
+            ios/App/App/App.entitlements \
+            ios/App/App/PrivacyInfo.xcprivacy \
+            ios/App/App/en.lproj/InfoPlist.strings \
+            ios/App/App/tr.lproj/InfoPlist.strings \
+            ios/App/DeviceActivityMonitorExtension/Info.plist \
+            ios/App/DeviceActivityMonitorExtension/DeviceActivityMonitorExtension.entitlements \
+            ios/App/DeviceActivityMonitorExtension/PrivacyInfo.xcprivacy \
+            ios/App/ShieldConfigurationExtension/Info.plist \
+            ios/App/ShieldConfigurationExtension/ShieldConfigurationExtension.entitlements \
+            ios/App/ShieldConfigurationExtension/PrivacyInfo.xcprivacy \
+            ios/App/ShieldActionExtension/Info.plist \
+            ios/App/ShieldActionExtension/ShieldActionExtension.entitlements \
+            ios/App/ShieldActionExtension/PrivacyInfo.xcprivacy; do
+            plutil -lint "$plist_file"
+          done
+
+          TARGETS_OUT=$(xcodebuild -list -project ios/App/App.xcodeproj)
+          echo "$TARGETS_OUT"
+          for target in App DeviceActivityMonitorExtension ShieldConfigurationExtension ShieldActionExtension; do
+            if ! echo "$TARGETS_OUT" | grep -qw "$target"; then
+              echo "::error::Missing required Xcode target: $target"
+              exit 1
+            fi
+          done
+
+      - name: 5. Cache Swift Package Dependencies (CapApp-SPM)
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Developer/Xcode/DerivedData/SourcePackages
+          key: spm-${{ runner.os }}-${{ hashFiles('ios/App/CapApp-SPM/Package.swift', 'package-lock.json') }}
+          restore-keys: |
+            spm-${{ runner.os }}-
+
+      - name: 6. Resolve SPM Dependencies
+        run: |
+          xcodebuild \
+            -project ios/App/App.xcodeproj \
+            -scheme App \
+            -clonedSourcePackagesDirPath "$HOME/Library/Developer/Xcode/DerivedData/SourcePackages" \
+            -resolvePackageDependencies
+
+      - name: 7. Unsigned iOS Device SDK Build — Debug (App + Embedded Extensions)
+        run: |
+          xcodebuild \
+            -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Debug \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -clonedSourcePackagesDirPath "$HOME/Library/Developer/Xcode/DerivedData/SourcePackages" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            PROVISIONING_PROFILE_SPECIFIER="" \
+            DEVELOPMENT_TEAM="" \
+            build
+
+      - name: 8. Unsigned iOS Device SDK Build — Release (App + Standalone Extension Targets)
+        run: |
+          xcodebuild \
+            -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -clonedSourcePackagesDirPath "$HOME/Library/Developer/Xcode/DerivedData/SourcePackages" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            PROVISIONING_PROFILE_SPECIFIER="" \
+            DEVELOPMENT_TEAM="" \
+            build
+
+          for ext in DeviceActivityMonitorExtension ShieldConfigurationExtension ShieldActionExtension; do
+            echo "Verifying standalone extension target: $ext"
+            xcodebuild \
+              -project ios/App/App.xcodeproj \
+              -target "$ext" \
+              -configuration Release \
+              -sdk iphoneos \
+              -clonedSourcePackagesDirPath "$HOME/Library/Developer/Xcode/DerivedData/SourcePackages" \
+              CODE_SIGNING_ALLOWED=NO \
+              CODE_SIGNING_REQUIRED=NO \
+              CODE_SIGN_IDENTITY="" \
+              PROVISIONING_PROFILE_SPECIFIER="" \
+              DEVELOPMENT_TEAM="" \
+              build
+          done
+
+      - name: 9. Secret & Certificate Hygiene Check
+        run: |
+          if git ls-files | grep -qiE '\.(p12|cer|crt|pem|p8|mobileprovision|key|keystore|jks|ipa|xcarchive)$|^\.env$'; then
+            echo "::error::Forbidden certificate, key, or .env file is tracked in git!"
+            exit 1
+          fi

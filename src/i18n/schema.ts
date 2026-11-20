@@ -18,6 +18,7 @@ export interface TranslationSchema {
     deviationTag: string;
     offlineBadge: string;
     interruptedRestartNotice: string;
+    warmupInterruptedNotice: string;
     readyStartBtn: string;
   };
   welcome: {
@@ -115,6 +116,7 @@ export interface TranslationSchema {
     recordedUnit: string;
     bodyNote: string;
     decoyButton: string;
+    preparingResults: string;
     sealAriaLabel: string;
   };
   psychometrics: {

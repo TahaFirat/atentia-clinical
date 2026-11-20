@@ -191,12 +191,6 @@ export interface UserProfileRecord {
   dailyTargetMinutes?: 5 | 10 | 15;
   soundEnabled?: boolean;
   hapticsEnabled?: boolean;
-  totalXp?: number;
-  currentStreak?: number;
-  unlockedWorkoutDay?: number;
-  lastCompletedWorkoutDay?: number;
-  gameLevels?: Record<string, number>;
-  gameHighScores?: Record<string, number>;
   socialMorning?: boolean;
   socialMidday?: boolean;
   socialAfternoon?: boolean;

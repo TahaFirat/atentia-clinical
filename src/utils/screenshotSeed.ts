@@ -259,6 +259,11 @@ export function buildCaptureFixtureData(locale: 'tr' | 'en'): {
           behavioralTaskCompleted: true,
           isCompleted: true,
           completedAtEpochMs: Date.now() - (5 - d.dayNumber) * 86400000,
+          completedGameIds: ['STROOP_CLASH', 'SCHULTE_GRID', 'MEMORY_MATRIX'] as (
+            | 'STROOP_CLASH'
+            | 'SCHULTE_GRID'
+            | 'MEMORY_MATRIX'
+          )[],
         }
       : d
   );
@@ -275,28 +280,6 @@ export function buildCaptureFixtureData(locale: 'tr' | 'en'): {
     latestSessionId: w3.sessionId,
     createdAtIso: '2026-11-01T09:30:00.000Z',
     focusGoal: 'REDUCE_SCROLLING',
-    totalXp: 1180,
-    currentStreak: 5,
-    unlockedWorkoutDay: 5,
-    gameLevels: {
-      SCHULTE_GRID: 4,
-      STROOP_CLASH: 5,
-      MEMORY_MATRIX: 4,
-      SEQUENCE_TRAIL: 3,
-      FLANKER_SWARM: 4,
-      ODD_ONE_OUT: 3,
-      PATH_FINDER: 4,
-      COLOR_CASCADE: 3,
-      DIGIT_SPAN: 4,
-      PERIPHERAL_RADAR: 3,
-    },
-    gameHighScores: {
-      SCHULTE_GRID: 940,
-      STROOP_CLASH: 1120,
-      MEMORY_MATRIX: 780,
-      PATH_FINDER: 890,
-      DIGIT_SPAN: 960,
-    },
   };
 
   const exerciseHistory: ExerciseSessionRecord[] = [
@@ -306,7 +289,7 @@ export function buildCaptureFixtureData(locale: 'tr' | 'en'): {
       exerciseType: 'STROOP_CLASH',
       durationSec: 45,
       primaryScorePercent: 94,
-      metrics: { score: 1120 },
+      metrics: { accuracyPercent: 94, medianRtMs: 412, durationSec: 45 },
       completedAtEpochMs: Date.now() - 86400000,
     },
     {
@@ -315,7 +298,7 @@ export function buildCaptureFixtureData(locale: 'tr' | 'en'): {
       exerciseType: 'SCHULTE_GRID',
       durationSec: 42,
       primaryScorePercent: 91,
-      metrics: { score: 940 },
+      metrics: { accuracyPercent: 91, medianRtMs: 468, durationSec: 42 },
       completedAtEpochMs: Date.now() - 90000000,
     },
     {
@@ -324,7 +307,7 @@ export function buildCaptureFixtureData(locale: 'tr' | 'en'): {
       exerciseType: 'MEMORY_MATRIX',
       durationSec: 48,
       primaryScorePercent: 89,
-      metrics: { score: 780 },
+      metrics: { accuracyPercent: 89, medianRtMs: 525, durationSec: 48 },
       completedAtEpochMs: Date.now() - 172800000,
     },
   ];

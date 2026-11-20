@@ -95,13 +95,13 @@ export function generateSartSequence(): SartSequenceItem[] {
 
 /**
  * Stratified 8-stimulus PVT-B Inter-Stimulus Intervals (1500ms - 4000ms)
- * guaranteeing 8 stimuli within the 25-second assessment window.
+ * calibrated so all 8 stimuli + RTs + feedback fit comfortably inside the 25-second block.
  */
 export function generatePvtIsiSequenceMs(): number[] {
-  const baseStrata = [1550, 1850, 2150, 2450, 2750, 3050, 3400, 3800];
+  const baseStrata = [1550, 1650, 1750, 1900, 2100, 2350, 2650, 3000];
   shuffleInPlace(baseStrata);
   return baseStrata.map((base) => {
-    const jitter = Math.round((Math.random() * 2 - 1) * 75);
+    const jitter = Math.round((Math.random() * 2 - 1) * 50);
     return Math.max(1500, Math.min(4000, base + jitter));
   });
 }

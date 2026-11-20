@@ -1,13 +1,22 @@
 name: ATENTIA iOS Cloud Mac Build & App Store Connect Upload
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
+    inputs:
+      confirm_asc_upload:
+        description: 'SAFETY LOCK: Type YES_UPLOAD_NEW_BUILD to mutate App Store Connect and upload a new IPA (protects live Build #7)'
+        required: true
+        default: 'NO_DRY_RUN_ONLY'
+        type: string
+
+concurrency:
+  group: ios-asc-release
+  cancel-in-progress: false
 
 jobs:
   build-and-upload-ios:
     name: Archive Signed IPA & Upload to App Store Connect
+    if: github.event_name == 'workflow_dispatch' && inputs.confirm_asc_upload == 'YES_UPLOAD_NEW_BUILD'
     runs-on: macos-latest
     timeout-minutes: 45
     env:
@@ -18,6 +27,13 @@ jobs:
       P12_PASSWORD: ${{ secrets.P12_PASSWORD }}
 
     steps:
+      - name: 0. Enforce Explicit Release Safety Guard
+        run: |
+          if [ "${{ github.event_name }}" != "workflow_dispatch" ] || [ "${{ inputs.confirm_asc_upload }}" != "YES_UPLOAD_NEW_BUILD" ]; then
+            echo "::error::Blocked accidental App Store Connect mutation or upload."
+            exit 1
+          fi
+
       - name: 1. Checkout Repository
         uses: actions/checkout@v4
 
@@ -64,7 +80,7 @@ jobs:
             echo "XCODE_TARGET_FLAG=-project App.xcodeproj" >> $GITHUB_ENV
           fi
 
-      - name: 5. Configure Temporary Keychain, Distribution Cert & App Store Provisioning Profile
+      - name: 5. Configure Temporary Keychain, Distribution Cert & App Store Provisioning Profiles
         run: |
           set -euo pipefail
           KEYCHAIN_PATH="$RUNNER_TEMP/build.keychain-db"
@@ -82,7 +98,7 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/pyvenv"
           "$RUNNER_TEMP/pyvenv/bin/pip" install --quiet pyjwt cryptography requests
           "$RUNNER_TEMP/pyvenv/bin/python" - << 'PYEOF'
-          import os, re, time, base64, jwt, requests
+          import os, re, sys, time, base64, jwt, requests
 
           key_id = os.environ['APP_STORE_CONNECT_KEY_ID'].strip()
           issuer_id = os.environ['APP_STORE_CONNECT_ISSUER_ID'].strip()
@@ -96,31 +112,6 @@ jobs:
               pem, algorithm='ES256', headers={'kid': key_id, 'typ': 'JWT'}
           )
           headers = {'Authorization': f'Bearer {token}', 'Content-Type': 'application/json'}
-          bundle_identifier = 'ch.atentia.clinical'
-          profile_name = 'ATENTIA_AppStore_Dist'
-
-          r = requests.get('https://api.appstoreconnect.apple.com/v1/bundleIds', headers=headers, params={'filter[identifier]': bundle_identifier})
-          r.raise_for_status()
-          bundle_res_id = None
-          for b in r.json().get('data', []):
-              if b['attributes']['identifier'] == bundle_identifier:
-                  bundle_res_id = b['id']
-                  break
-          if not bundle_res_id:
-              cr = requests.post('https://api.appstoreconnect.apple.com/v1/bundleIds', headers=headers, json={
-                  'data': {'type': 'bundleIds', 'attributes': {'identifier': bundle_identifier, 'name': 'ATENTIA Cognitive Integrity', 'platform': 'IOS'}}
-              })
-              cr.raise_for_status()
-              bundle_res_id = cr.json()['data']['id']
-
-          # Ensure IN_APP_PURCHASE capability
-          requests.post('https://api.appstoreconnect.apple.com/v1/bundleIdCapabilities', headers=headers, json={
-              'data': {
-                  'type': 'bundleIdCapabilities',
-                  'attributes': {'capabilityType': 'IN_APP_PURCHASE', 'settings': []},
-                  'relationships': {'bundleId': {'data': {'type': 'bundleIds', 'id': bundle_res_id}}}
-              }
-          })
 
           certs_resp = requests.get('https://api.appstoreconnect.apple.com/v1/certificates', headers=headers)
           certs_resp.raise_for_status()
@@ -128,57 +119,176 @@ jobs:
           if not dist_certs:
               raise RuntimeError('No Apple Distribution certificate found in App Store Connect')
 
-          pr = requests.get('https://api.appstoreconnect.apple.com/v1/profiles', headers=headers, params={'filter[name]': profile_name})
-          pr.raise_for_status()
-          prof_content = None
-          for p in pr.json().get('data', []):
-              if p['attributes'].get('name') == profile_name and p['attributes'].get('profileState') == 'ACTIVE':
-                  prof_content = p['attributes']['profileContent']
-                  break
+          targets = [
+              {
+                  'bundle_identifier': 'ch.atentia.clinical',
+                  'app_id_name': 'ATENTIA Cognitive Integrity',
+                  'profile_name': 'ATENTIA_AppStore_Dist',
+                  'enable_iap': True,
+              },
+              {
+                  'bundle_identifier': 'ch.atentia.clinical.DeviceActivityMonitorExtension',
+                  'app_id_name': 'ATENTIA DeviceActivityMonitorExtension',
+                  'profile_name': 'ATENTIA_DeviceActivityMonitor_Dist',
+                  'enable_iap': False,
+              },
+              {
+                  'bundle_identifier': 'ch.atentia.clinical.ShieldConfigurationExtension',
+                  'app_id_name': 'ATENTIA ShieldConfigurationExtension',
+                  'profile_name': 'ATENTIA_ShieldConfiguration_Dist',
+                  'enable_iap': False,
+              },
+              {
+                  'bundle_identifier': 'ch.atentia.clinical.ShieldActionExtension',
+                  'app_id_name': 'ATENTIA ShieldActionExtension',
+                  'profile_name': 'ATENTIA_ShieldAction_Dist',
+                  'enable_iap': False,
+              },
+          ]
 
-          if not prof_content:
-              # Remove invalid stale profile with same name if any
-              for p in pr.json().get('data', []):
-                  if p['attributes'].get('name') == profile_name:
-                      requests.delete(f"https://api.appstoreconnect.apple.com/v1/profiles/{p['id']}", headers=headers)
-              cpr = requests.post('https://api.appstoreconnect.apple.com/v1/profiles', headers=headers, json={
-                  'data': {
-                      'type': 'profiles',
-                      'attributes': {'name': profile_name, 'profileType': 'IOS_APP_STORE'},
-                      'relationships': {
-                          'bundleId': {'data': {'type': 'bundleIds', 'id': bundle_res_id}},
-                          'certificates': {'data': [{'type': 'certificates', 'id': dist_certs[0]}]}
-                      }
-                  }
-              })
-              cpr.raise_for_status()
-              prof_content = cpr.json()['data']['attributes']['profileContent']
+          def format_asc_errors(resp):
+              try:
+                  errs = resp.json().get('errors', [])
+                  if errs:
+                      return '; '.join(f"{e.get('code', 'ERROR')}: {e.get('detail') or e.get('title', '')}" for e in errs)
+              except Exception:
+                  pass
+              return f"HTTP {resp.status_code}"
 
           runner_temp = os.environ['RUNNER_TEMP']
-          out_path = os.path.join(runner_temp, 'ATENTIA_AppStore_Dist.mobileprovision')
-          with open(out_path, 'wb') as f:
-              f.write(base64.b64decode(prof_content))
-          print('Provisioning profile downloaded successfully.')
+
+          for target in targets:
+              bundle_identifier = target['bundle_identifier']
+              profile_name = target['profile_name']
+
+              r = requests.get('https://api.appstoreconnect.apple.com/v1/bundleIds', headers=headers, params={'filter[identifier]': bundle_identifier})
+              if not r.ok:
+                  print(f"::error::Failed querying App ID {bundle_identifier}: {format_asc_errors(r)}", file=sys.stderr)
+                  r.raise_for_status()
+
+              bundle_res_id = None
+              for b in r.json().get('data', []):
+                  if b['attributes']['identifier'] == bundle_identifier:
+                      bundle_res_id = b['id']
+                      break
+              if not bundle_res_id:
+                  cr = requests.post('https://api.appstoreconnect.apple.com/v1/bundleIds', headers=headers, json={
+                      'data': {'type': 'bundleIds', 'attributes': {'identifier': bundle_identifier, 'name': target['app_id_name'], 'platform': 'IOS'}}
+                  })
+                  if not cr.ok:
+                      print(f"::error::Failed registering App ID {bundle_identifier}: {format_asc_errors(cr)}", file=sys.stderr)
+                      cr.raise_for_status()
+                  bundle_res_id = cr.json()['data']['id']
+
+              if target['enable_iap']:
+                  # Ensure IN_APP_PURCHASE capability on main app bundle ID
+                  requests.post('https://api.appstoreconnect.apple.com/v1/bundleIdCapabilities', headers=headers, json={
+                      'data': {
+                          'type': 'bundleIdCapabilities',
+                          'attributes': {'capabilityType': 'IN_APP_PURCHASE', 'settings': []},
+                          'relationships': {'bundleId': {'data': {'type': 'bundleIds', 'id': bundle_res_id}}}
+                      }
+                  })
+
+              # Best-effort APP_GROUPS capability registration (already-enabled returns 409; non-fatal if portal-linked)
+              requests.post('https://api.appstoreconnect.apple.com/v1/bundleIdCapabilities', headers=headers, json={
+                  'data': {
+                      'type': 'bundleIdCapabilities',
+                      'attributes': {'capabilityType': 'APP_GROUPS', 'settings': []},
+                      'relationships': {'bundleId': {'data': {'type': 'bundleIds', 'id': bundle_res_id}}}
+                  }
+              })
+
+              pr = requests.get('https://api.appstoreconnect.apple.com/v1/profiles', headers=headers, params={'filter[name]': profile_name})
+              if not pr.ok:
+                  print(f"::error::Failed querying profile {profile_name} for {bundle_identifier}: {format_asc_errors(pr)}", file=sys.stderr)
+                  pr.raise_for_status()
+
+              prof_content = None
+              for p in pr.json().get('data', []):
+                  if p['attributes'].get('name') == profile_name and p['attributes'].get('profileState') == 'ACTIVE':
+                      prof_content = p['attributes']['profileContent']
+                      break
+
+              if not prof_content:
+                  # Remove invalid stale profile with same name if any
+                  for p in pr.json().get('data', []):
+                      if p['attributes'].get('name') == profile_name:
+                          requests.delete(f"https://api.appstoreconnect.apple.com/v1/profiles/{p['id']}", headers=headers)
+                  cpr = requests.post('https://api.appstoreconnect.apple.com/v1/profiles', headers=headers, json={
+                      'data': {
+                          'type': 'profiles',
+                          'attributes': {'name': profile_name, 'profileType': 'IOS_APP_STORE'},
+                          'relationships': {
+                              'bundleId': {'data': {'type': 'bundleIds', 'id': bundle_res_id}},
+                              'certificates': {'data': [{'type': 'certificates', 'id': dist_certs[0]}]}
+                          }
+                      }
+                  })
+                  if not cpr.ok:
+                      detail = format_asc_errors(cpr)
+                      print(
+                          f"::error::Failed creating IOS_APP_STORE provisioning profile '{profile_name}' for '{bundle_identifier}' ({detail}). "
+                          "Verify Apple Developer Portal has App Group 'group.ch.atentia.clinical' and approved 'com.apple.developer.family-controls' "
+                          "entitlement enabled on this App ID for Team U3YT2CXH58.",
+                          file=sys.stderr,
+                      )
+                      cpr.raise_for_status()
+                  prof_content = cpr.json()['data']['attributes']['profileContent']
+
+              out_path = os.path.join(runner_temp, f'{profile_name}.mobileprovision')
+              with open(out_path, 'wb') as f:
+                  f.write(base64.b64decode(prof_content))
+              print(f'Provisioning profile downloaded successfully: {profile_name} ({bundle_identifier})')
           PYEOF
 
-          PROFILE_FILE="$RUNNER_TEMP/ATENTIA_AppStore_Dist.mobileprovision"
-          security cms -D -i "$PROFILE_FILE" > "$RUNNER_TEMP/profile.plist"
-          PROFILE_UUID=$(/usr/libexec/PlistBuddy -c "Print UUID" "$RUNNER_TEMP/profile.plist")
-          PROFILE_NAME=$(/usr/libexec/PlistBuddy -c "Print Name" "$RUNNER_TEMP/profile.plist")
-          TEAM_ID=$(/usr/libexec/PlistBuddy -c "Print TeamIdentifier:0" "$RUNNER_TEMP/profile.plist")
-
           mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
-          cp "$PROFILE_FILE" "$HOME/Library/MobileDevice/Provisioning Profiles/${PROFILE_UUID}.mobileprovision"
 
-          echo "PROFILE_NAME=$PROFILE_NAME" >> $GITHUB_ENV
-          echo "PROFILE_UUID=$PROFILE_UUID" >> $GITHUB_ENV
-          echo "TEAM_ID=$TEAM_ID" >> $GITHUB_ENV
+          install_profile() {
+            local file_name="$1"
+            local env_prefix="$2"
+            local profile_file="$RUNNER_TEMP/${file_name}.mobileprovision"
+            local plist_file="$RUNNER_TEMP/${file_name}.plist"
+
+            security cms -D -i "$profile_file" > "$plist_file"
+            local uuid
+            local name
+            local team_id
+            uuid=$(/usr/libexec/PlistBuddy -c "Print UUID" "$plist_file")
+            name=$(/usr/libexec/PlistBuddy -c "Print Name" "$plist_file")
+            team_id=$(/usr/libexec/PlistBuddy -c "Print TeamIdentifier:0" "$plist_file")
+
+            if [ -z "$uuid" ] || [ -z "$name" ] || [ -z "$team_id" ]; then
+              echo "::error::Failed to extract UUID/Name/TeamIdentifier from ${file_name}.mobileprovision"
+              exit 1
+            fi
+
+            cp "$profile_file" "$HOME/Library/MobileDevice/Provisioning Profiles/${uuid}.mobileprovision"
+            echo "Installed profile ${name} (${uuid}) for team ${team_id}"
+
+            if [ "$env_prefix" = "APP" ]; then
+              echo "PROFILE_NAME=$name" >> "$GITHUB_ENV"
+              echo "PROFILE_UUID=$uuid" >> "$GITHUB_ENV"
+              echo "TEAM_ID=$team_id" >> "$GITHUB_ENV"
+            else
+              echo "${env_prefix}_PROFILE_NAME=$name" >> "$GITHUB_ENV"
+              echo "${env_prefix}_PROFILE_UUID=$uuid" >> "$GITHUB_ENV"
+            fi
+          }
+
+          install_profile "ATENTIA_AppStore_Dist" "APP"
+          install_profile "ATENTIA_DeviceActivityMonitor_Dist" "DAM"
+          install_profile "ATENTIA_ShieldConfiguration_Dist" "SC"
+          install_profile "ATENTIA_ShieldAction_Dist" "SA"
 
       - name: 6. Archive Release Build & Export Signed IPA
         run: |
           set -euo pipefail
           sed -i '' "s/CURRENT_PROJECT_VERSION = 1;/CURRENT_PROJECT_VERSION = ${{ github.run_number }};/g" ios/App/App.xcodeproj/project.pbxproj
           sed -i '' "s/PROVISIONING_PROFILE_SPECIFIER = ATENTIA_AppStore_Dist;/PROVISIONING_PROFILE_SPECIFIER = \"${PROFILE_NAME}\";/g" ios/App/App.xcodeproj/project.pbxproj
+          sed -i '' "s/PROVISIONING_PROFILE_SPECIFIER = ATENTIA_DeviceActivityMonitor_Dist;/PROVISIONING_PROFILE_SPECIFIER = \"${DAM_PROFILE_NAME}\";/g" ios/App/App.xcodeproj/project.pbxproj
+          sed -i '' "s/PROVISIONING_PROFILE_SPECIFIER = ATENTIA_ShieldConfiguration_Dist;/PROVISIONING_PROFILE_SPECIFIER = \"${SC_PROFILE_NAME}\";/g" ios/App/App.xcodeproj/project.pbxproj
+          sed -i '' "s/PROVISIONING_PROFILE_SPECIFIER = ATENTIA_ShieldAction_Dist;/PROVISIONING_PROFILE_SPECIFIER = \"${SA_PROFILE_NAME}\";/g" ios/App/App.xcodeproj/project.pbxproj
           cd ios/App
 
           xcodebuild $XCODE_TARGET_FLAG \
@@ -210,6 +320,12 @@ jobs:
               <dict>
                   <key>ch.atentia.clinical</key>
                   <string>${PROFILE_NAME}</string>
+                  <key>ch.atentia.clinical.DeviceActivityMonitorExtension</key>
+                  <string>${DAM_PROFILE_NAME}</string>
+                  <key>ch.atentia.clinical.ShieldConfigurationExtension</key>
+                  <string>${SC_PROFILE_NAME}</string>
+                  <key>ch.atentia.clinical.ShieldActionExtension</key>
+                  <string>${SA_PROFILE_NAME}</string>
               </dict>
           </dict>
           </plist>

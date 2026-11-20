@@ -31,6 +31,8 @@
 	<false/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSFamilyControlsUsageDescription</key>
+	<string>Atentia uses Screen Time and Family Controls to block distracting apps you select during focus sessions and scheduled protocols. App selection and shield enforcement stay private on your device.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Used solely to let you select your Screen Time summary screenshot for ephemeral telemetry parsing; your image is never stored on disk.</string>
 	<key>UIApplicationSceneManifest</key>

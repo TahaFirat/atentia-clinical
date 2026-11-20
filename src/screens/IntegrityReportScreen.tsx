@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
 import {
+  Activity,
   ArrowRight,
   BookOpen,
   ChevronDown,
   ChevronUp,
   Share2,
-  Sparkles,
   TrendingUp,
 } from 'lucide-react';
 import { useI18n } from '../i18n/I18nProvider';
@@ -34,12 +34,12 @@ export const IntegrityReportScreen: React.FC<IntegrityReportScreenProps> = ({
   const score = report.compositeCii;
   const ringStroke =
     score >= 75
-      ? '#10B981'
+      ? '#047857'
       : score >= 55
-        ? '#38BDF8'
+        ? '#2563EB'
         : score >= 35
-          ? '#F59E0B'
-          : '#FB7185';
+          ? '#D97706'
+          : '#BE123C';
 
   const axisList = [
     report.axes.inhib,
@@ -96,7 +96,7 @@ export const IntegrityReportScreen: React.FC<IntegrityReportScreenProps> = ({
         </header>
 
         {/* Hero Circular Score Gauge Card */}
-        <section className="rounded-3xl bg-gradient-to-br from-[#0F172A] via-[#1E293B] to-[#1E1B4B] p-5 text-white shadow-lg">
+        <section className="clinical-hero-surface p-5">
           <div className="flex items-center gap-5">
             {/* Circular SVG Gauge */}
             <div className="relative flex h-32 w-32 shrink-0 items-center justify-center">
@@ -151,7 +151,7 @@ export const IntegrityReportScreen: React.FC<IntegrityReportScreenProps> = ({
 
         {/* Weekly Progress Banner if Retest */}
         {report.rci && (
-          <section className="app-card flex items-center justify-between p-4">
+          <section className="clinical-card flex items-center justify-between p-4">
             <div className="flex items-center gap-3">
               <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-optimalSoft text-optimal">
                 <TrendingUp className="h-5 w-5" />
@@ -171,9 +171,9 @@ export const IntegrityReportScreen: React.FC<IntegrityReportScreenProps> = ({
         )}
 
         {/* 4 Core Focus Skills Breakdown */}
-        <section className="app-card p-4">
+        <section className="clinical-card p-4">
           <div className="flex items-center gap-2 text-[16px] font-extrabold text-ink">
-            <Sparkles className="h-4 w-4 text-accent" />
+            <Activity className="h-4 w-4 text-accent" />
             <h2>{t.report.axesSectionTitle}</h2>
           </div>
 
@@ -221,7 +221,7 @@ export const IntegrityReportScreen: React.FC<IntegrityReportScreenProps> = ({
         </section>
 
         {/* Collapsible Advanced Lab Parameters Accordion */}
-        <section className="app-card overflow-hidden">
+        <section className="clinical-card overflow-hidden">
           <button
             type="button"
             onClick={() => setScientificOpen((prev) => !prev)}
@@ -296,7 +296,7 @@ export const IntegrityReportScreen: React.FC<IntegrityReportScreenProps> = ({
         <button
           type="button"
           onClick={onProceedToProtocol}
-          className="primary-cta flex w-full items-center justify-center gap-2 py-4 text-[16px] font-extrabold"
+          className="clinical-cta flex w-full items-center justify-center gap-2 py-4 text-[16px] font-extrabold"
         >
           <span>
             {hasActiveProtocol ? t.report.continueProtocolBtn : t.report.startProtocolBtn}

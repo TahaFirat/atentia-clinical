@@ -201,15 +201,15 @@ export const ARENA_GAMES: readonly GameMetadata[] = [
     title: { tr: 'İkiz Avı', en: 'Twin Finder' },
     tagline: {
       tr: 'Kalabalık kartlar arasındaki tek birebir eşi anında yakala',
-      en: 'Scan complex badges to pair identical twins fast',
+      en: 'Scan complex symbols to pair identical twins fast',
     },
     howToPlay: {
       tr: 'Tablodaki kartlardan sadece İKİSİ birebir aynı! İkisini peş peşe seçerek yeni tura geç.',
       en: 'Only TWO cards on the board are 100% identical! Tap both matching twins to clear the wave.',
     },
     mutatorBadges: {
-      tr: ['6 → 16 Kart', 'Çoklu Renk & Sembol', 'Seri Bonusu'],
-      en: ['6 → 16 Cards', 'Multi-Attribute Icons', 'Combo Bonus'],
+      tr: ['6 → 16 Kart', 'Çoklu Renk & Sembol', 'Hızlı Görsel Tarama'],
+      en: ['6 → 16 Cards', 'Multi-Attribute Icons', 'Rapid Visual Scan'],
     },
     citation: 'Wolfe (1994) Guided Search',
     durationLabel: { tr: '45 sn', en: '45s' },
@@ -296,8 +296,8 @@ export const ARENA_GAMES: readonly GameMetadata[] = [
       en: 'Check the front item on the conveyor chute and tap LEFT BIN or RIGHT BIN fast—stay sharp when bins swap sides!',
     },
     mutatorBadges: {
-      tr: ['Fever x5 Modu', 'Dinamik Sepet Takası', '6 Sembollü Şelale'],
-      en: ['Fever x5 Combo', 'Dynamic Bin Swaps', '6-Icon Cascade'],
+      tr: ['Hızlı Çift Sepet', 'Dinamik Sepet Takası', '6 Sembollü Şelale'],
+      en: ['Rapid Dual-Bin Sort', 'Dynamic Bin Swaps', '6-Icon Cascade'],
     },
     citation: 'Monsell (2003) · Rapid Categorization',
     durationLabel: { tr: '45 sn', en: '45s' },
@@ -377,7 +377,6 @@ export function getGameById(id: ArenaGameId): GameMetadata {
 export interface DailyWorkoutItem {
   slotIndex: number;
   gameId: ArenaGameId;
-  level: number;
   variantSeed: number;
   variantLabel: Record<AppLocale, string>;
 }
@@ -389,7 +388,6 @@ export interface DailyWorkoutItem {
 export function buildProceduralDailyWorkout(
   dayNumber: number,
   weakAxis: CognitiveAxisKey,
-  gameLevels: Record<string, number> = {},
   shuffleOffset = 0
 ): DailyWorkoutItem[] {
   const priorityPools: Record<CognitiveAxisKey, ArenaGameId[]> = {
@@ -429,12 +427,10 @@ export function buildProceduralDailyWorkout(
 
   return [g1, g2, g3].map((gid, idx) => {
     const meta = getGameById(gid);
-    const lv = Math.max(1, gameLevels[gid] ?? 1);
     const mutIdx = (dayNumber + idx + shuffleOffset) % meta.mutatorBadges.tr.length;
     return {
       slotIndex: idx,
       gameId: gid,
-      level: lv,
       variantSeed: seed + idx * 31,
       variantLabel: {
         tr: meta.mutatorBadges.tr[mutIdx]!,
@@ -442,45 +438,4 @@ export function buildProceduralDailyWorkout(
       },
     };
   });
-}
-
-export function getXpRankTitle(
-  totalXp: number,
-  locale: AppLocale
-): { rankName: string; nextXp: number; levelNum: number } {
-  const levelNum = Math.floor(totalXp / 250) + 1;
-  const nextXp = levelNum * 250;
-  if (levelNum >= 12) {
-    return {
-      rankName: locale === 'tr' ? 'Nöro-Elit Ustası' : 'Neuro-Elite Master',
-      nextXp,
-      levelNum,
-    };
-  }
-  if (levelNum >= 8) {
-    return {
-      rankName: locale === 'tr' ? 'Safir Odak Ustası' : 'Sapphire Focus Pro',
-      nextXp,
-      levelNum,
-    };
-  }
-  if (levelNum >= 5) {
-    return {
-      rankName: locale === 'tr' ? 'Altın Zihin' : 'Gold Mind',
-      nextXp,
-      levelNum,
-    };
-  }
-  if (levelNum >= 3) {
-    return {
-      rankName: locale === 'tr' ? 'Gümüş Odak' : 'Silver Focus',
-      nextXp,
-      levelNum,
-    };
-  }
-  return {
-    rankName: locale === 'tr' ? 'Odak Başlangıcı' : 'Focus Explorer',
-    nextXp,
-    levelNum,
-  };
 }

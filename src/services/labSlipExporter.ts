@@ -5,7 +5,7 @@ import type { CompositeReport } from '../types/scoring';
 import type { TranslationSchema } from '../i18n/schema';
 
 /**
- * Renders a 1080x1920px (9:16 Retina) Swiss Clinical Psychophysics Telemetry Slip
+ * Renders a 1080x1920px (9:16 Retina) Atentia Clinical Psychophysics Telemetry Slip
  * onto an offscreen HTML5 Canvas and exports/shares it via Capacitor Share or Web Share/Download.
  */
 export function renderLabSlipPngDataUrl(
@@ -22,18 +22,27 @@ export function renderLabSlipPngDataUrl(
     throw new Error('CANVAS_2D_UNAVAILABLE');
   }
 
-  const bgPaper = '#F7F7F5';
-  const bgBox = '#EFECE6';
-  const ink = '#111111';
-  const muted = '#6E6E6A';
-  const hairline = '#E4E4E0';
-  const deviation = '#C93B2B';
+  const bgPaper = '#F4F7FB';
+  const bgBox = '#FFFFFF';
+  const bgTrack = '#E2E8F0';
+  const ink = '#0F172A';
+  const muted = '#475569';
+  const hairline = '#CBD5E1';
+  const deviation = '#BE123C';
+  const accent = '#2563EB';
+  const teal = '#0F766E';
+  const tealStroke = '#0D9488';
+
+  const fontSans =
+    'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+  const fontMono =
+    'ui-monospace, "SF Mono", "Roboto Mono", Menlo, Consolas, monospace';
 
   // Background paper fill
   ctx.fillStyle = bgPaper;
   ctx.fillRect(0, 0, width, height);
 
-  // Subtle archival ruler grid ticks along left & right edges
+  // Subtle clinical calibration frame & ruler ticks along left & right edges
   ctx.strokeStyle = hairline;
   ctx.lineWidth = 2;
   ctx.strokeRect(48, 48, width - 96, height - 96);
@@ -60,20 +69,61 @@ export function renderLabSlipPngDataUrl(
     ctx.stroke();
   };
 
-  // Header Seal + Title
-  ctx.fillStyle = ink;
-  ctx.fillRect(width - pad - 36, y - 30, 36, 36);
-  ctx.strokeStyle = ink;
-  ctx.lineWidth = 2;
-  ctx.strokeRect(width - pad - 46, y - 40, 56, 56);
+  // Header Seal (Atentia Optical Meridian Aperture Emblem) + Title
+  const sealCx = width - pad - 28;
+  const sealCy = y - 12;
+  const deg = (d: number) => (d * Math.PI) / 180;
 
-  ctx.font = '600 26px "JetBrains Mono", monospace';
+  // Outer split meridian arcs (sapphire)
+  ctx.strokeStyle = accent;
+  ctx.lineWidth = 4;
+  ctx.lineCap = 'butt';
+  ctx.beginPath();
+  ctx.arc(sealCx, sealCy, 22, deg(124), deg(236));
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(sealCx, sealCy, 22, deg(-56), deg(56));
+  ctx.stroke();
+
+  // Vertical meridian gate bars (ink)
+  ctx.fillStyle = ink;
+  ctx.fillRect(sealCx - 1.5, sealCy - 26, 3, 6);
+  ctx.fillRect(sealCx - 1.5, sealCy + 20, 3, 6);
+
+  // Inner quadrant calibration arcs (clinical teal)
+  ctx.strokeStyle = tealStroke;
+  ctx.lineWidth = 2;
+  ctx.lineCap = 'round';
+  for (const [startDeg, endDeg] of [
+    [16, 74],
+    [106, 164],
+    [196, 254],
+    [286, 344],
+  ]) {
+    ctx.beginPath();
+    ctx.arc(sealCx, sealCy, 14, deg(startDeg), deg(endDeg));
+    ctx.stroke();
+  }
+
+  // Horizontal focal crosshair dots & central focal pupil
+  ctx.fillStyle = accent;
+  ctx.beginPath();
+  ctx.arc(sealCx - 12, sealCy, 1.8, 0, Math.PI * 2);
+  ctx.arc(sealCx + 12, sealCy, 1.8, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = teal;
+  ctx.beginPath();
+  ctx.arc(sealCx, sealCy, 4.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.font = `600 26px ${fontMono}`;
   ctx.fillStyle = ink;
   ctx.textAlign = 'left';
   ctx.fillText(t.report.labSlipTitle, pad, y);
 
   y += 38;
-  ctx.font = '500 20px "JetBrains Mono", monospace';
+  ctx.font = `500 20px ${fontMono}`;
   ctx.fillStyle = muted;
   const dateShort = report.createdAtIso.slice(0, 16).replace('T', ' ');
   ctx.fillText(
@@ -87,7 +137,7 @@ export function renderLabSlipPngDataUrl(
 
   // Primary CII Score Block
   y += 62;
-  ctx.font = '600 22px "Inter", sans-serif';
+  ctx.font = `600 22px ${fontSans}`;
   ctx.fillStyle = muted;
   ctx.textAlign = 'left';
   ctx.fillText(t.report.ciiLabel, pad, y);
@@ -97,33 +147,33 @@ export function renderLabSlipPngDataUrl(
 
   y += 128;
   const isOverallDeviated = report.compositeCii < 55;
-  ctx.font = '600 132px "JetBrains Mono", monospace';
+  ctx.font = `600 132px ${fontMono}`;
   ctx.fillStyle = isOverallDeviated ? deviation : ink;
   ctx.textAlign = 'left';
   ctx.fillText(`${String(report.compositeCii).padStart(2, '0')}`, pad, y);
 
-  ctx.font = '500 44px "JetBrains Mono", monospace';
+  ctx.font = `500 44px ${fontMono}`;
   ctx.fillStyle = muted;
   ctx.fillText('/100', pad + 185, y);
 
-  ctx.font = '600 64px "JetBrains Mono", monospace';
+  ctx.font = `600 64px ${fontMono}`;
   ctx.fillStyle = ink;
   ctx.textAlign = 'right';
   ctx.fillText(`P${report.agePercentile}`, width - pad, y - 24);
 
-  ctx.font = '500 24px "Inter", sans-serif';
+  ctx.font = `500 24px ${fontSans}`;
   ctx.fillStyle = muted;
   ctx.fillText(`${report.ageBracket} ${t.report.ageSuffix}`, width - pad, y + 18);
 
   y += 58;
   ctx.fillStyle = bgBox;
   ctx.fillRect(pad, y - 34, contentW, 54);
-  ctx.strokeStyle = isOverallDeviated ? deviation : hairline;
+  ctx.strokeStyle = isOverallDeviated ? deviation : accent;
   ctx.lineWidth = 2;
   ctx.strokeRect(pad, y - 34, contentW, 54);
 
-  ctx.font = '600 21px "JetBrains Mono", monospace';
-  ctx.fillStyle = isOverallDeviated ? deviation : ink;
+  ctx.font = `600 21px ${fontMono}`;
+  ctx.fillStyle = isOverallDeviated ? deviation : teal;
   ctx.textAlign = 'left';
   ctx.fillText(
     `${t.report.statusPrefix} ${t.report.bands[report.clinicalBand]}`,
@@ -137,7 +187,7 @@ export function renderLabSlipPngDataUrl(
 
   // 4 Axes Breakdown
   y += 52;
-  ctx.font = '600 22px "Inter", sans-serif';
+  ctx.font = `600 22px ${fontSans}`;
   ctx.fillStyle = ink;
   ctx.textAlign = 'left';
   ctx.fillText(t.report.axesSectionTitle, pad, y);
@@ -153,13 +203,13 @@ export function renderLabSlipPngDataUrl(
   for (const ax of axisRows) {
     y += 66;
     const label = t.report.axisNames[ax.key];
-    ctx.font = '500 25px "Inter", sans-serif';
+    ctx.font = `500 25px ${fontSans}`;
     ctx.fillStyle = ink;
     ctx.textAlign = 'left';
     ctx.fillText(label, pad, y);
 
     const scoreStr = `${String(ax.finalScore).padStart(2, '0')}/100${ax.isDeviated ? ' [!]' : ''}`;
-    ctx.font = '600 25px "JetBrains Mono", monospace';
+    ctx.font = `600 25px ${fontMono}`;
     ctx.fillStyle = ax.isDeviated ? deviation : ink;
     ctx.textAlign = 'right';
     ctx.fillText(scoreStr, width - pad, y);
@@ -167,9 +217,9 @@ export function renderLabSlipPngDataUrl(
     // Bar
     y += 18;
     const barH = 14;
-    ctx.fillStyle = bgBox;
+    ctx.fillStyle = bgTrack;
     ctx.fillRect(pad, y, contentW, barH);
-    ctx.fillStyle = ax.isDeviated ? deviation : ink;
+    ctx.fillStyle = ax.isDeviated ? deviation : accent;
     ctx.fillRect(pad, y, Math.max(8, (contentW * ax.finalScore) / 100), barH);
   }
 
@@ -178,7 +228,7 @@ export function renderLabSlipPngDataUrl(
 
   // Hardware-Independent Psychophysical Parameters Table
   y += 54;
-  ctx.font = '600 22px "Inter", sans-serif';
+  ctx.font = `600 22px ${fontSans}`;
   ctx.fillStyle = ink;
   ctx.textAlign = 'left';
   ctx.fillText(t.report.paramsSectionTitle, pad, y);
@@ -207,12 +257,12 @@ export function renderLabSlipPngDataUrl(
   y += 16;
   for (const [pLabel, pVal] of paramRows) {
     y += 56;
-    ctx.font = '400 24px "Inter", sans-serif';
+    ctx.font = `400 24px ${fontSans}`;
     ctx.fillStyle = muted;
     ctx.textAlign = 'left';
     ctx.fillText(pLabel, pad, y);
 
-    ctx.font = '600 26px "JetBrains Mono", monospace';
+    ctx.font = `600 26px ${fontMono}`;
     ctx.fillStyle = ink;
     ctx.textAlign = 'right';
     ctx.fillText(pVal, width - pad, y);
@@ -229,7 +279,7 @@ export function renderLabSlipPngDataUrl(
   const footerY = height - 135;
   drawRule(footerY - 36, true);
 
-  ctx.font = '600 22px "JetBrains Mono", monospace';
+  ctx.font = `600 22px ${fontMono}`;
   ctx.fillStyle = ink;
   ctx.textAlign = 'left';
   ctx.fillText('ATENTIA · CH.ATENTIA.CLINICAL', pad, footerY);
@@ -243,7 +293,7 @@ export function renderLabSlipPngDataUrl(
     );
   }
 
-  ctx.font = '400 19px "Inter", sans-serif';
+  ctx.font = `400 19px ${fontSans}`;
   ctx.fillStyle = muted;
   ctx.textAlign = 'left';
   ctx.fillText(t.report.labSlipDisclaimer, pad, footerY + 40, contentW);

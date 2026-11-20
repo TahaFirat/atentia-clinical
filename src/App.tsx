@@ -11,7 +11,12 @@ import { buildFullCompositeReport } from './engine/math/compositeIndex';
 import { computePsychometricScores } from './engine/math/psychometrics';
 import { I18nProvider, useI18n } from './i18n/I18nProvider';
 import { buildPersonalized21DayProtocol } from './protocol/personalizer';
+import {
+  applyBehavioralTaskToggle,
+  applyExerciseSessionCompletion,
+} from './protocol/protocolDaysLogic';
 import { billingService } from './services/billingService';
+import { setChronometryHapticsLock } from './services/hapticsService';
 import { requestAndScheduleProtocolReminders } from './services/notificationScheduler';
 import { WelcomeScreen } from './screens/WelcomeScreen';
 import { PostureAndIntentionScreen } from './screens/PostureAndIntentionScreen';
@@ -89,6 +94,9 @@ const AppShell: React.FC = () => {
   const [hasProEntitlement, setHasProEntitlement] = useState<boolean>(false);
 
   const [draft, setDraft] = useState<ActiveAssessmentDraft>(() => createFreshDraft());
+  const [batteryReturnScreen, setBatteryReturnScreen] = useState<
+    'WELCOME' | 'PROTOCOL_DASHBOARD'
+  >('WELCOME');
 
   const reloadLocalDatabaseState = useCallback(async () => {
     const prof = await ensureUserProfile(locale);
@@ -151,9 +159,18 @@ const AppShell: React.FC = () => {
     setProfile((prev) => (prev ? { ...prev, ageBracket: next } : prev));
   };
 
-  const handleStartNewAssessment = () => {
+  const handleStartNewAssessment = (
+    returnTo: 'WELCOME' | 'PROTOCOL_DASHBOARD' = 'WELCOME'
+  ) => {
+    setBatteryReturnScreen(returnTo);
     setDraft(createFreshDraft());
     setScreen('POSTURE_INTENTION');
+  };
+
+  const handleCancelBattery = () => {
+    setChronometryHapticsLock(false);
+    setDraft(createFreshDraft());
+    setScreen(batteryReturnScreen);
   };
 
   const handleTelemetryAndSynthesize = async (
@@ -303,16 +320,11 @@ const AppShell: React.FC = () => {
   const handleToggleBehavioralTask = async (dayNumber: number) => {
     const row = await db.protocolDays.get(dayNumber);
     if (!row) return;
-    const nextBehav = !row.behavioralTaskCompleted;
-    const nextCompleted =
-      row.exerciseCompleted &&
-      nextBehav &&
-      (!row.requiresWeeklyRetest || row.retestCompleted);
-
+    const updated = applyBehavioralTaskToggle(row);
     await db.protocolDays.update(dayNumber, {
-      behavioralTaskCompleted: nextBehav,
-      isCompleted: nextCompleted,
-      completedAtEpochMs: nextCompleted ? Date.now() : null,
+      behavioralTaskCompleted: updated.behavioralTaskCompleted,
+      isCompleted: updated.isCompleted,
+      completedAtEpochMs: updated.completedAtEpochMs,
     });
     await reloadLocalDatabaseState();
   };
@@ -321,13 +333,12 @@ const AppShell: React.FC = () => {
     await db.exerciseSessions.put(record);
     const row = await db.protocolDays.get(record.dayNumber);
     if (row) {
-      const nextCompleted =
-        row.behavioralTaskCompleted &&
-        (!row.requiresWeeklyRetest || row.retestCompleted);
+      const updated = applyExerciseSessionCompletion(row, record);
       await db.protocolDays.update(record.dayNumber, {
-        exerciseCompleted: true,
-        isCompleted: nextCompleted,
-        completedAtEpochMs: nextCompleted ? Date.now() : row.completedAtEpochMs,
+        exerciseCompleted: updated.exerciseCompleted,
+        completedGameIds: updated.completedGameIds,
+        isCompleted: updated.isCompleted,
+        completedAtEpochMs: updated.completedAtEpochMs,
       });
     }
     await reloadLocalDatabaseState();
@@ -346,6 +357,7 @@ const AppShell: React.FC = () => {
   const handleWipeAllData = async () => {
     await wipeAllUserData();
     await billingService.clearLocalEntitlementCache();
+    setBatteryReturnScreen('WELCOME');
     setDraft(createFreshDraft());
     await reloadLocalDatabaseState();
     setScreen('WELCOME');
@@ -380,6 +392,8 @@ const AppShell: React.FC = () => {
           initialTab="SHIELD"
           onToggleBehavioralTask={async () => undefined}
           onCompleteExerciseSession={async () => undefined}
+          onUpdateProfileFields={async () => undefined}
+          onOpenPaywall={() => undefined}
           onStartWeeklyRetest={() => undefined}
           onOpenLatestReport={() => undefined}
           onToggleNotificationsPref={async () => undefined}
@@ -408,6 +422,8 @@ const AppShell: React.FC = () => {
           initialTab="EXERCISES"
           onToggleBehavioralTask={async () => undefined}
           onCompleteExerciseSession={async () => undefined}
+          onUpdateProfileFields={async () => undefined}
+          onOpenPaywall={() => undefined}
           onStartWeeklyRetest={() => undefined}
           onOpenLatestReport={() => undefined}
           onToggleNotificationsPref={async () => undefined}
@@ -427,6 +443,8 @@ const AppShell: React.FC = () => {
           initialSelectedDay={5}
           onToggleBehavioralTask={async () => undefined}
           onCompleteExerciseSession={async () => undefined}
+          onUpdateProfileFields={async () => undefined}
+          onOpenPaywall={() => undefined}
           onStartWeeklyRetest={() => undefined}
           onOpenLatestReport={() => undefined}
           onToggleNotificationsPref={async () => undefined}
@@ -457,7 +475,7 @@ const AppShell: React.FC = () => {
           }}
           hasExistingReport={Boolean(latestSession)}
           hasActiveProtocol={Boolean(profile.protocolStartedAtEpochMs !== null)}
-          onStartAssessment={handleStartNewAssessment}
+          onStartAssessment={() => handleStartNewAssessment('WELCOME')}
           onOpenExistingReport={() => {
             if (!latestSession) return;
             setScreen(hasProEntitlement ? 'INTEGRITY_REPORT' : 'TRANSPARENCY_PAYWALL');
@@ -469,7 +487,7 @@ const AppShell: React.FC = () => {
     case 'POSTURE_INTENTION':
       return (
         <PostureAndIntentionScreen
-          onBack={() => setScreen('WELCOME')}
+          onBack={() => setScreen(batteryReturnScreen)}
           onStartCalibratedBattery={(pmEncodingDurationMs) => {
             setDraft((prev) => ({ ...prev, pmEncodingDurationMs }));
             setScreen('SART_ACTIVE');
@@ -481,6 +499,7 @@ const AppShell: React.FC = () => {
       return (
         <SartActiveScreen
           sessionId={draft.sessionId}
+          onCancel={handleCancelBattery}
           onCompleteSart={(warmupTrials, sartTrials, detectedHz) => {
             setDraft((prev) => ({
               ...prev,
@@ -498,6 +517,7 @@ const AppShell: React.FC = () => {
         <PvtActiveScreen
           sessionId={draft.sessionId}
           initialHz={draft.detectedHz}
+          onCancel={handleCancelBattery}
           onCompletePvt={(pvtTrials, detectedHz) => {
             setDraft((prev) => ({
               ...prev,
@@ -514,6 +534,7 @@ const AppShell: React.FC = () => {
         <TaskSwitchActiveScreen
           sessionId={draft.sessionId}
           initialHz={draft.detectedHz}
+          onCancel={handleCancelBattery}
           onCompleteTaskSwitch={(switchTrials, detectedHz) => {
             setDraft((prev) => ({
               ...prev,
@@ -599,11 +620,12 @@ const AppShell: React.FC = () => {
           sessions={sessions}
           exerciseHistory={exerciseHistory}
           hasProEntitlement={hasProEntitlement}
+          onEntitlementRestored={() => setHasProEntitlement(true)}
           onToggleBehavioralTask={handleToggleBehavioralTask}
           onCompleteExerciseSession={handleCompleteExerciseSession}
           onUpdateProfileFields={handleUpdateProfileFields}
           onOpenPaywall={() => setScreen('TRANSPARENCY_PAYWALL')}
-          onStartWeeklyRetest={handleStartNewAssessment}
+          onStartWeeklyRetest={() => handleStartNewAssessment('PROTOCOL_DASHBOARD')}
           onOpenLatestReport={() => setScreen('INTEGRITY_REPORT')}
           onToggleNotificationsPref={handleToggleNotificationsPref}
           onWipeAllData={handleWipeAllData}

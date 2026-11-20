@@ -4,7 +4,29 @@
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
+    <!-- Left & Right Split Meridian Arcs (r=8.2, stroke=2.4) -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M7.18,18.63 A8.2,8.2 0 0,1 7.18,5.37"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="butt"
+        android:strokeWidth="2.4" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M16.82,5.37 A8.2,8.2 0 0,1 16.82,18.63"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="butt"
+        android:strokeWidth="2.4" />
+    <!-- Top & Bottom Meridian Gate Bars -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M3,3h18v18H3V3z M5,5v14h14V5H5z M8,8h8v8H8V8z" />
+        android:pathData="M11.1,2.2h1.8v3.0h-1.8z M11.1,18.8h1.8v3.0h-1.8z" />
+    <!-- Left & Right Focal Crosshair Ticks -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M5.6,11.15h2.6v1.7h-2.6z M15.8,11.15h2.6v1.7h-2.6z" />
+    <!-- Central Focal Pupil -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M12,9.7 A2.3,2.3 0 1,0 12,14.3 A2.3,2.3 0 1,0 12,9.7 Z" />
 </vector>

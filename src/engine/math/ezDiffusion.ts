@@ -12,6 +12,16 @@ export function computeEzDiffusion(
   correctCount: number,
   correctRtsMs: readonly number[]
 ): EzDiffusionResult {
+  if (!Number.isFinite(totalTrials) || totalTrials <= 0) {
+    return {
+      driftRateV: 0,
+      boundarySeparationA: 0.125,
+      nonDecisionTimeTerSec: 0.2,
+      adjustedAccuracyPc: 0.5,
+      rawAccuracyPc: 0,
+      trialCount: 0,
+    };
+  }
   const n = Math.max(1, Math.round(totalTrials));
   const clampedCorrect = Math.max(0, Math.min(n, Math.round(correctCount)));
   const rawPc = clampedCorrect / n;

@@ -4,14 +4,65 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Safe 66x66dp centered zone (21dp..87dp): Swiss Clinical Seal & Crosshair -->
+    <!-- Safe 66x66dp centered zone (21dp..87dp): Atentia Optical Meridian Aperture -->
+    <!-- Outer Split Meridian Arcs (r=27.84, stroke=4.64) -->
     <path
-        android:fillColor="#111111"
-        android:pathData="M30,30h48v48H30V30z M32.5,32.5v43h43v-43H32.5z" />
+        android:fillColor="#00000000"
+        android:pathData="M38.43,77.08 A27.84,27.84 0 0,1 38.43,30.92"
+        android:strokeColor="#F8FAFC"
+        android:strokeLineCap="butt"
+        android:strokeWidth="4.64" />
     <path
-        android:fillColor="#111111"
-        android:pathData="M42,42h24v24H42V42z" />
+        android:fillColor="#00000000"
+        android:pathData="M69.57,30.92 A27.84,27.84 0 0,1 69.57,77.08"
+        android:strokeColor="#F8FAFC"
+        android:strokeLineCap="butt"
+        android:strokeWidth="4.64" />
+
+    <!-- Top & Bottom Meridian Gate Bars -->
     <path
-        android:fillColor="#111111"
-        android:pathData="M53.2,23h1.6v7h-1.6z M53.2,78h1.6v7h-1.6z M23,53.2h7v1.6h-7z M78,53.2h7v1.6h-7z" />
+        android:fillColor="#3B82F6"
+        android:pathData="M52.94,23.20 h2.12 a0.84,0.84 0 0,1 0.84,0.84 v5.91 a0.84,0.84 0 0,1 -0.84,0.84 h-2.12 a0.84,0.84 0 0,1 -0.84,-0.84 v-5.91 a0.84,0.84 0 0,1 0.84,-0.84 z" />
+    <path
+        android:fillColor="#3B82F6"
+        android:pathData="M52.94,77.20 h2.12 a0.84,0.84 0 0,1 0.84,0.84 v5.91 a0.84,0.84 0 0,1 -0.84,0.84 h-2.12 a0.84,0.84 0 0,1 -0.84,-0.84 v-5.91 a0.84,0.84 0 0,1 0.84,-0.84 z" />
+
+    <!-- Inner Quadrant Calibration Arcs (r=17.51, stroke=2.11) -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M70.83,58.83 A17.51,17.51 0 0,1 58.83,70.83"
+        android:strokeColor="#14B8A6"
+        android:strokeLineCap="round"
+        android:strokeWidth="2.11" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M49.17,70.83 A17.51,17.51 0 0,1 37.17,58.83"
+        android:strokeColor="#14B8A6"
+        android:strokeLineCap="round"
+        android:strokeWidth="2.11" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M37.17,49.17 A17.51,17.51 0 0,1 49.17,37.17"
+        android:strokeColor="#14B8A6"
+        android:strokeLineCap="round"
+        android:strokeWidth="2.11" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M58.83,37.17 A17.51,17.51 0 0,1 70.83,49.17"
+        android:strokeColor="#14B8A6"
+        android:strokeLineCap="round"
+        android:strokeWidth="2.11" />
+
+    <!-- Horizontal Focal Crosshair Ticks -->
+    <path
+        android:fillColor="#93C5FD"
+        android:pathData="M35.64,52.73 h6.34 a0.84,0.84 0 0,1 0.84,0.84 v0.85 a0.84,0.84 0 0,1 -0.84,0.84 h-6.34 a0.84,0.84 0 0,1 -0.84,-0.84 v-0.85 a0.84,0.84 0 0,1 0.84,-0.84 z" />
+    <path
+        android:fillColor="#93C5FD"
+        android:pathData="M66.02,52.73 h6.34 a0.84,0.84 0 0,1 0.84,0.84 v0.85 a0.84,0.84 0 0,1 -0.84,0.84 h-6.34 a0.84,0.84 0 0,1 -0.84,-0.84 v-0.85 a0.84,0.84 0 0,1 0.84,-0.84 z" />
+
+    <!-- Central Focal Pupil -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,48.3 A5.7,5.7 0 1,0 54,59.7 A5.7,5.7 0 1,0 54,48.3 Z" />
 </vector>

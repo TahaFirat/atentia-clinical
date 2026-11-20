@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Preferences } from '@capacitor/preferences';
 import {
+  Activity,
   ArrowRight,
-  Award,
   Bell,
   BookOpen,
   CalendarCheck,
@@ -14,15 +14,12 @@ import {
   Crown,
   ExternalLink,
   FileText,
-  Flame,
   Gamepad2,
   HelpCircle,
-  Lock,
   Moon,
   Play,
   RefreshCw,
   ShieldCheck,
-  Sparkles,
   Sun,
   Timer,
   Trash2,
@@ -37,11 +34,23 @@ import {
   ARENA_GAMES,
   buildProceduralDailyWorkout,
   getGameById,
-  getXpRankTitle,
 } from '../games/gameCatalog';
 import { ArenaGameModal } from '../games/ArenaGameModal';
+import { FocusShieldHub } from '../focus/FocusShieldHub';
+import {
+  computeFocusMetrics,
+  formatDurationSummary,
+  hydrateFocusShieldState,
+  loadFocusShieldState,
+} from '../focus/focusShieldStore';
+import type { FocusShieldState } from '../focus/focusTypes';
 import { useI18n } from '../i18n/I18nProvider';
-import { OpalFocusHub } from '../opal/OpalFocusHub';
+import { PROTOCOL_21_DAY_CATALOG } from '../i18n/protocolCatalog';
+import {
+  deriveAssessmentSummary,
+  getDayCompletedGameIds,
+  resolveDefaultViewingDay,
+} from '../protocol/protocolDaysLogic';
 import {
   billingService,
   type CachedEntitlementState,
@@ -86,15 +95,11 @@ interface ProtocolDashboardScreenProps {
   sessions: AssessmentSessionRecord[];
   exerciseHistory: ExerciseSessionRecord[];
   hasProEntitlement?: boolean;
+  onEntitlementRestored?: () => void;
   initialTab?: DashboardTab;
   initialSelectedDay?: number;
   onToggleBehavioralTask: (dayNumber: number) => Promise<void>;
-  onCompleteExerciseSession: (
-    record: ExerciseSessionRecord,
-    earnedXp?: number,
-    nextGameLevel?: number,
-    newHighScore?: number
-  ) => Promise<void>;
+  onCompleteExerciseSession: (record: ExerciseSessionRecord) => Promise<void>;
   onUpdateProfileFields?: (patch: Partial<UserProfileRecord>) => Promise<void>;
   onOpenPaywall?: () => void;
   onStartWeeklyRetest: () => void;
@@ -105,11 +110,14 @@ interface ProtocolDashboardScreenProps {
 
 export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = ({
   profile,
+  protocolDays,
   sessions,
   exerciseHistory,
   hasProEntitlement = true,
+  onEntitlementRestored,
   initialTab,
   initialSelectedDay,
+  onToggleBehavioralTask,
   onCompleteExerciseSession,
   onUpdateProfileFields,
   onOpenPaywall,
@@ -124,10 +132,9 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
   const [activeTab, setActiveTab] = useState<DashboardTab>(initialTab ?? 'PROTOCOL');
   const [categoryFilter, setCategoryFilter] = useState<ArenaCategoryKey>('ALL');
   const [mixSeed, setMixSeed] = useState(0);
-  const [completedSlotsToday, setCompletedSlotsToday] = useState<Set<number>>(
-    () => new Set()
+  const [focusShieldState, setFocusShieldState] = useState<FocusShieldState>(() =>
+    loadFocusShieldState()
   );
-  const [lockedDayNotice, setLockedDayNotice] = useState<string | null>(null);
 
   // Active Game Modal
   const [activeGame, setActiveGame] = useState<{
@@ -202,39 +209,98 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
     return () => window.clearInterval(timer);
   }, [socialBreakEndMs]);
 
-  const unlockedDay = Math.max(
-    1,
-    initialSelectedDay ?? profile.unlockedWorkoutDay ?? 1
-  );
-  const [viewingDay, setViewingDay] = useState<number>(unlockedDay);
+  useEffect(() => {
+    let mounted = true;
+    void hydrateFocusShieldState().then((st) => {
+      if (mounted) {
+        setFocusShieldState(st);
+      }
+    });
+    return () => {
+      mounted = false;
+    };
+  }, [activeTab]);
 
-  const totalXp =
-    profile.totalXp ??
-    Math.max(120, exerciseHistory.length * 85 + (unlockedDay - 1) * 180);
-  const currentStreak = profile.currentStreak ?? Math.max(1, unlockedDay);
-  const rankInfo = getXpRankTitle(totalXp, locale);
+  const defaultDay = useMemo(
+    () => resolveDefaultViewingDay(protocolDays, initialSelectedDay),
+    [protocolDays, initialSelectedDay]
+  );
+  const [viewingDay, setViewingDay] = useState<number>(defaultDay);
+
+  useEffect(() => {
+    if (typeof initialSelectedDay === 'number') {
+      setViewingDay(resolveDefaultViewingDay(protocolDays, initialSelectedDay));
+    }
+  }, [initialSelectedDay, protocolDays]);
 
   const primaryAxis: CognitiveAxisKey =
     profile.primaryWeakAxis ??
     sessions[sessions.length - 1]?.primaryWeakAxis ??
     'IMPULSE_INHIBITION';
 
-  const gameLevels = profile.gameLevels ?? {};
-  const gameHighScores = profile.gameHighScores ?? {};
-
   const dailyWorkout = useMemo(
-    () =>
-      buildProceduralDailyWorkout(viewingDay, primaryAxis, gameLevels, mixSeed),
-    [viewingDay, primaryAxis, gameLevels, mixSeed]
+    () => buildProceduralDailyWorkout(viewingDay, primaryAxis, mixSeed),
+    [viewingDay, primaryAxis, mixSeed]
   );
 
-  const baselineSession = sessions[0] ?? null;
-  const latestSession = sessions[sessions.length - 1] ?? null;
-  const latestRci = latestSession?.report.rci ?? null;
-  const focusIndex1000 = (latestSession?.compositeCii ?? 62) * 10;
+  const activeProtocolDay = useMemo(
+    () => protocolDays.find((d) => d.dayNumber === viewingDay) ?? null,
+    [protocolDays, viewingDay]
+  );
 
-  // Visible locked progression strip (sliding window of 7 days around unlockedDay)
-  const windowStartDay = Math.max(1, unlockedDay - 2);
+  const activeCatalogEntry = useMemo(
+    () =>
+      PROTOCOL_21_DAY_CATALOG.find((c) => c.dayNumber === viewingDay) ??
+      PROTOCOL_21_DAY_CATALOG[0]!,
+    [viewingDay]
+  );
+
+  const completedGameIds = useMemo(
+    () => getDayCompletedGameIds(viewingDay, protocolDays, exerciseHistory),
+    [viewingDay, protocolDays, exerciseHistory]
+  );
+
+  const completedSlotsCount = useMemo(
+    () => dailyWorkout.filter((slot) => completedGameIds.has(slot.gameId)).length,
+    [dailyWorkout, completedGameIds]
+  );
+
+  const completedProtocolDaysCount = useMemo(
+    () => protocolDays.filter((d) => d.isCompleted).length,
+    [protocolDays]
+  );
+
+  const assessmentSummary = useMemo(
+    () => deriveAssessmentSummary(sessions),
+    [sessions]
+  );
+  const baselineSession = assessmentSummary?.baselineSession ?? null;
+  const latestSession = assessmentSummary?.latestSession ?? null;
+  const latestRci = assessmentSummary?.latestRci ?? null;
+
+  const focusMetrics = useMemo(
+    () => computeFocusMetrics(focusShieldState),
+    [focusShieldState]
+  );
+
+  const meanExerciseAccuracy = useMemo(() => {
+    if (exerciseHistory.length === 0) return null;
+    const sum = exerciseHistory.reduce((acc, item) => acc + item.primaryScorePercent, 0);
+    return Math.round(sum / exerciseHistory.length);
+  }, [exerciseHistory]);
+
+  const latestAccuracyByGame = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const ex of exerciseHistory) {
+      if (!map.has(ex.exerciseType)) {
+        map.set(ex.exerciseType, ex.primaryScorePercent);
+      }
+    }
+    return map;
+  }, [exerciseHistory]);
+
+  // Visible 7-day strip centered around viewingDay
+  const windowStartDay = Math.min(15, Math.max(1, viewingDay - 3));
   const dayChain = Array.from({ length: 7 }, (_, i) => windowStartDay + i);
 
   // Membership status badge logic
@@ -294,36 +360,10 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
       <ArenaGameModal
         gameId={gId}
         dayNumber={viewingDay}
-        currentLevel={Math.max(1, gameLevels[gId] ?? 1)}
-        highScore={gameHighScores[gId] ?? 0}
         initialVariantSeed={activeGame.variantSeed}
         locale={locale}
-        onFinishSession={async (rec, earnedXp, nextLv, bestScore) => {
-          const nextCompletedSlots = new Set(completedSlotsToday);
-          if (activeGame.slotIdx !== undefined) {
-            nextCompletedSlots.add(activeGame.slotIdx);
-            setCompletedSlotsToday(nextCompletedSlots);
-          }
-
-          const updatedLevels = { ...gameLevels, [gId]: nextLv };
-          const updatedHighs = { ...gameHighScores, [gId]: bestScore };
-          const completedAllThree =
-            nextCompletedSlots.size >= 3 && viewingDay === unlockedDay;
-
-          if (onUpdateProfileFields) {
-            await onUpdateProfileFields({
-              totalXp: totalXp + earnedXp + (completedAllThree ? 150 : 0),
-              currentStreak: completedAllThree ? currentStreak + 1 : currentStreak,
-              unlockedWorkoutDay: completedAllThree ? unlockedDay + 1 : unlockedDay,
-              lastCompletedWorkoutDay: completedAllThree
-                ? unlockedDay
-                : profile.lastCompletedWorkoutDay,
-              gameLevels: updatedLevels,
-              gameHighScores: updatedHighs,
-            });
-          }
-
-          await onCompleteExerciseSession(rec, earnedXp, nextLv, bestScore);
+        onFinishSession={async (rec) => {
+          await onCompleteExerciseSession(rec);
         }}
         onClose={() => setActiveGame(null)}
       />
@@ -342,10 +382,10 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
         style={{ paddingTop: 'max(18px, env(safe-area-inset-top))' }}
       >
         {/* =================================================================
-         * TAB 1: KALKAN / SHIELD (OPAL-CALIBER SCREEN TIME & FOCUS HUB)
+         * TAB 1: KALKAN / SHIELD (OS-LEVEL FOCUS SHIELD HUB)
          * =============================================================== */}
         {activeTab === 'SHIELD' && (
-          <OpalFocusHub
+          <FocusShieldHub
             locale={locale}
             hasProEntitlement={hasProEntitlement}
             onOpenPaywall={() => {
@@ -353,57 +393,71 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
                 onOpenPaywall();
               }
             }}
-            onAwardFocusXp={(xp) => {
-              if (onUpdateProfileFields && xp > 0) {
-                void onUpdateProfileFields({ totalXp: totalXp + xp });
-              }
-            }}
           />
         )}
 
         {/* =================================================================
-         * TAB 2: BUGÜN / TODAY (STREAK + LOCKED DAILY CHAIN + 3-GAME WORKOUT + SHIELD LINK)
+         * TAB 2: BUGÜN / TODAY (CLINICAL HERO + 21-DAY PROTOCOL + TRAINING + BEHAVIORAL TASK)
          * =============================================================== */}
         {activeTab === 'PROTOCOL' && (
           <div className="space-y-4">
-            {/* Hero Status Card (Streak + XP + Rank + 0–1000 Focus Index) */}
-            <header className="rounded-3xl bg-gradient-to-br from-[#0F172A] via-[#1E1B4B] to-[#312E81] p-5 text-white shadow-lg">
-              <div className="flex items-center justify-between">
-                <div className="inline-flex items-center gap-1.5 rounded-full bg-amber-400/20 px-3 py-1 text-xs font-extrabold text-amber-300">
-                  <Flame className="h-4 w-4 fill-current" />
+            {/* Clinical Hero Status Card */}
+            <header className="clinical-hero-surface p-5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-extrabold text-sky-200">
+                  <CalendarCheck className="h-3.5 w-3.5" />
                   <span>
-                    {currentStreak} {isTr ? 'Günlük Seri' : 'Day Streak'}
+                    {t.protocol.dayHeaderPrefix} {viewingDay} / 21 ·{' '}
+                    {activeCatalogEntry.phaseLabel[locale]}
                   </span>
-                </div>
+                </span>
 
-                <div className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-extrabold text-emerald-300">
-                  <Award className="h-3.5 w-3.5" />
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-400/15 px-3 py-1 text-xs font-extrabold text-emerald-200">
+                  <ShieldCheck className="h-3.5 w-3.5" />
                   <span>
-                    Sv.{rankInfo.levelNum} · {rankInfo.rankName}
+                    {formatDurationSummary(focusMetrics.verifiedFocusSecondsToday, locale)}
                   </span>
-                </div>
+                </span>
               </div>
 
-              <div className="mt-4 flex items-end justify-between">
-                <div>
-                  <div className="text-xs font-bold text-indigo-200">
+              <div className="mt-4 flex items-end justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-xs font-bold text-slate-300">
                     {profile.displayName
                       ? `${isTr ? 'Hoş geldin,' : 'Welcome,'} ${profile.displayName}`
                       : isTr
-                        ? 'Atentia Odak Endeksi'
-                        : 'Atentia Focus Index'}
+                        ? 'Bilişsel Bütünlük Endeksi (CII)'
+                        : 'Cognitive Integrity Index (CII)'}
                   </div>
-                  <div className="clinical-metric mt-0.5 text-[32px] font-extrabold leading-none text-white">
-                    {focusIndex1000}
-                    <span className="text-base font-bold text-indigo-200"> / 1000</span>
-                  </div>
+                  {assessmentSummary ? (
+                    <div className="clinical-metric mt-0.5 text-[34px] font-extrabold leading-none text-white">
+                      {assessmentSummary.ciiScore}
+                      <span className="text-base font-bold text-slate-300"> / 100</span>
+                    </div>
+                  ) : (
+                    <div className="mt-1">
+                      <div className="text-[15px] font-extrabold text-white">
+                        {isTr ? 'Henüz bazal ölçüm yok' : 'No baseline assessment yet'}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={onStartWeeklyRetest}
+                        className="mt-1.5 inline-flex items-center gap-1 rounded-xl bg-white/15 px-3 py-1.5 text-xs font-extrabold text-sky-200 hover:bg-white/20"
+                      >
+                        <Zap className="h-3.5 w-3.5" />
+                        <span>
+                          {isTr ? '75 sn Bazal Ölçümü Başlat' : 'Run 75s Baseline Calibration'}
+                        </span>
+                      </button>
+                    </div>
+                  )}
                 </div>
 
                 <div className="text-right">
-                  <div className="clinical-metric text-sm font-extrabold text-sky-300">
-                    {totalXp} / {rankInfo.nextXp} XP
+                  <div className="clinical-metric text-sm font-extrabold text-emerald-300">
+                    {completedProtocolDaysCount} / 21 {t.protocol.completedPercentSuffix}
                   </div>
-                  <div className="text-[11.5px] font-semibold text-indigo-200">
+                  <div className="text-[11.5px] font-semibold text-slate-300">
                     {t.report.axisNames[primaryAxis]}
                   </div>
                 </div>
@@ -411,31 +465,29 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
 
               <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-white/15">
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-amber-300 via-emerald-400 to-cyan-400"
+                  className="h-full rounded-full bg-gradient-to-r from-sky-400 to-emerald-400"
                   style={{
-                    width: `${Math.min(100, Math.max(8, ((totalXp % 250) / 250) * 100))}%`,
+                    width: `${Math.min(100, Math.max(4, (completedProtocolDaysCount / 21) * 100))}%`,
                   }}
                 />
               </div>
             </header>
 
-            {/* STRICT LOCKED DAILY PROGRESSION BAR (Future Days Locked!) */}
-            <section className="app-card p-4">
+            {/* 21-Day Protocol Day Selector */}
+            <section className="clinical-card p-4">
               <div className="flex items-center justify-between">
                 <span className="text-[13.5px] font-extrabold text-ink">
-                  {isTr
-                    ? 'Günlük İlerleme Zincirin'
-                    : 'Your Locked Daily Training Chain'}
+                  {t.protocol.daySelectorLabel}
                 </span>
-                <span className="text-xs font-bold text-accent">
-                  {isTr ? `Gün ${viewingDay}` : `Day ${viewingDay}`}
+                <span className="clinical-badge">
+                  {t.protocol.dayHeaderPrefix} {viewingDay}
                 </span>
               </div>
 
               <div className="mt-2.5 grid grid-cols-7 gap-1.5">
                 {dayChain.map((dNum) => {
-                  const isLocked = dNum > unlockedDay;
-                  const isDone = dNum < unlockedDay;
+                  const dayRow = protocolDays.find((d) => d.dayNumber === dNum);
+                  const isDone = Boolean(dayRow?.isCompleted);
                   const isCurrent = dNum === viewingDay;
                   return (
                     <button
@@ -443,58 +495,41 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
                       type="button"
                       onClick={() => {
                         void triggerSelectionHaptic();
-                        if (isLocked) {
-                          setLockedDayNotice(
-                            isTr
-                              ? `🔒 ${dNum}. Gün kilitli! Önce bugünün 3 antrenman oyununu tamamla.`
-                              : `🔒 Day ${dNum} is locked! Complete today's 3 workout games first.`
-                          );
-                          return;
-                        }
-                        setLockedDayNotice(null);
                         setViewingDay(dNum);
                       }}
                       className={`clinical-metric flex flex-col items-center justify-center rounded-xl border py-2 text-xs font-extrabold transition-all ${
                         isCurrent
-                          ? 'border-accent bg-accent text-white shadow-sm'
+                          ? 'border-accent bg-actionFill text-white shadow-sm'
                           : isDone
                             ? 'border-optimal bg-optimalSoft text-optimal'
-                            : 'border-hairline bg-surface/70 text-muted opacity-75'
+                            : 'border-hairline bg-surface text-ink'
                       }`}
                     >
                       <span>{dNum}</span>
-                      {isLocked ? (
-                        <Lock className="mt-0.5 h-3 w-3" />
-                      ) : isDone ? (
+                      {isDone ? (
                         <Check className="mt-0.5 h-3 w-3" />
                       ) : (
-                        <span className="mt-0.5 h-1.5 w-1.5 rounded-full bg-current" />
+                        <span className="mt-0.5 h-1.5 w-1.5 rounded-full bg-current opacity-50" />
                       )}
                     </button>
                   );
                 })}
               </div>
-
-              {lockedDayNotice && (
-                <div className="mt-2.5 rounded-xl bg-amber-500/12 px-3 py-2 text-xs font-bold text-amber-700 dark:text-amber-300">
-                  {lockedDayNotice}
-                </div>
-              )}
             </section>
 
-            {/* Today's 3-Game Personalized Procedural Workout */}
-            <section className="app-card p-4">
+            {/* Step 1: Daily 3-Drill Clinical Training */}
+            <section className="clinical-card p-4">
               <div className="flex items-center justify-between">
                 <div>
                   <h2 className="text-[16px] font-extrabold text-ink">
                     {isTr
-                      ? `Günün Kişisel Antrenmanı (${completedSlotsToday.size}/3)`
-                      : `Today's Curated Workout (${completedSlotsToday.size}/3)`}
+                      ? `1. Adım: Günlük Dikkat Antrenmanı (${completedSlotsCount}/3)`
+                      : `Step 1: Daily Attention Drills (${completedSlotsCount}/3)`}
                   </h2>
                   <p className="text-xs font-semibold text-muted">
                     {isTr
-                      ? '16 bilimsel zihin oyunu havuzundan sana özel 3 günlük mod'
-                      : '3 procedural drills selected from all 16 scientific focus games'}
+                      ? 'Zayıf bilişsel eksenine göre seçilen 3 bilimsel egzersiz'
+                      : '3 scientific drills calibrated to your priority cognitive axis'}
                   </p>
                 </div>
 
@@ -514,7 +549,7 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
               <div className="mt-3.5 space-y-2.5">
                 {dailyWorkout.map((slot, idx) => {
                   const meta = getGameById(slot.gameId);
-                  const isDone = completedSlotsToday.has(slot.slotIndex);
+                  const isDone = completedGameIds.has(slot.gameId);
                   const lockedPro =
                     !hasProEntitlement &&
                     idx > 0 &&
@@ -539,13 +574,15 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
                           )}
                         </div>
                         <div>
-                          <div className="flex items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
                             <span className="text-[15px] font-extrabold text-ink">
                               {meta.title[locale]}
                             </span>
-                            <span className="rounded-md bg-card px-2 py-0.5 text-[11px] font-extrabold text-accent">
-                              Sv.{slot.level}
-                            </span>
+                            {isDone && (
+                              <span className="clinical-badge clinical-badge-teal !py-0 !text-[10.5px]">
+                                {t.protocol.completedBadge}
+                              </span>
+                            )}
                           </div>
                           <div className="mt-0.5 text-xs font-semibold text-muted">
                             ✦ {slot.variantLabel[locale]} · {meta.durationLabel[locale]}
@@ -567,7 +604,7 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
                             ? 'bg-optimalSoft text-optimal'
                             : lockedPro
                               ? 'bg-amber-500 text-white'
-                              : 'bg-accent text-white'
+                              : 'bg-actionFill text-white'
                         }`}
                       >
                         {lockedPro ? (
@@ -596,26 +633,84 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
               </div>
             </section>
 
-            {/* Quick Link to Opal-Style Focus Shield + Instant 20m Scroll Break */}
-            <section className="opal-obsidian-card p-4 text-white">
+            {/* Step 2: 21-Day Behavioral Task Card (Persisted via protocolDays + onToggleBehavioralTask) */}
+            <section className="clinical-card space-y-3 p-4">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-[15.5px] font-extrabold text-ink">
+                  {t.protocol.todayFrictionSection}
+                </h2>
+                <span className="clinical-badge">
+                  {activeCatalogEntry.citationShort}
+                </span>
+              </div>
+
+              <p className="text-[13.5px] font-medium leading-relaxed text-ink">
+                {activeCatalogEntry.taskText[locale]}
+              </p>
+
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    void triggerSelectionHaptic();
+                    void onToggleBehavioralTask(viewingDay);
+                  }}
+                  className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-extrabold transition-colors ${
+                    activeProtocolDay?.behavioralTaskCompleted
+                      ? 'bg-optimal text-white shadow-sm'
+                      : 'border border-accent bg-accentSoft text-accent'
+                  }`}
+                >
+                  <CheckCircle2 className="h-4 w-4" />
+                  <span>
+                    {activeProtocolDay?.behavioralTaskCompleted
+                      ? t.protocol.completedBadge
+                      : isTr
+                        ? 'Alışkanlık Görevini Tamamla'
+                        : 'Mark Habit Task Complete'}
+                  </span>
+                </button>
+
+                {activeCatalogEntry.requiresWeeklyRetest && (
+                  <button
+                    type="button"
+                    onClick={onStartWeeklyRetest}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-hairline bg-surface px-3 py-2 text-xs font-bold text-accent"
+                  >
+                    <Zap className="h-3.5 w-3.5" />
+                    <span>
+                      {activeProtocolDay?.retestCompleted
+                        ? isTr
+                          ? 'Haftalık RCI Tamamlandı'
+                          : 'Weekly RCI Done'
+                        : t.protocol.launchWeeklyRetestBtn}
+                    </span>
+                  </button>
+                )}
+              </div>
+            </section>
+
+            {/* Quick Link to OS Focus Shield + Instant 20m Scroll Break */}
+            <section className="clinical-hero-surface p-4">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <ShieldCheck className="h-5 w-5 text-emerald-400" />
+                  <ShieldCheck className="h-5 w-5 text-emerald-300" />
                   <h2 className="text-[15.5px] font-extrabold text-white">
                     {isTr
-                      ? 'Uygulama Kalkanı & 40Hz Odak Stüdyosu'
-                      : 'App Blocker Shield & 40Hz Focus Hub'}
+                      ? 'OS Uygulama Kalkanı & 40Hz Odak'
+                      : 'OS App Shield & 40Hz Focus Hub'}
                   </h2>
                 </div>
-                <span className="rounded-full bg-emerald-400/20 px-2.5 py-0.5 text-[11px] font-extrabold text-emerald-300">
-                  {isTr ? '+1s 24dk / gün' : '+1h 24m / day'}
+                <span className="clinical-metric rounded-full bg-emerald-400/20 px-2.5 py-0.5 text-[11px] font-extrabold text-emerald-200">
+                  {formatDurationSummary(focusMetrics.verifiedFocusSecondsToday, locale)} ·{' '}
+                  {focusMetrics.blockedAttemptsToday} {isTr ? 'engel' : 'blocks'}
                 </span>
               </div>
 
               <p className="mt-1.5 text-[13px] font-medium leading-relaxed text-slate-300">
                 {isTr
-                  ? 'Instagram, TikTok ve Shorts dürtü duvarını aç, Derin Kilit modunu seç veya gerçek zamanlı 40Hz Gamma odak seslerini başlat.'
-                  : 'Activate your Instagram, TikTok & Shorts intercept shield, enable Deep Focus Lock, or stream 40Hz Gamma soundscapes.'}
+                  ? 'Instagram, TikTok ve Shorts için OS düzeyinde engelleme, Katı Mod, otomatik programlar ve 40Hz Gamma akustik modülasyonu.'
+                  : 'Native OS-level blocking for Instagram, TikTok & Shorts, Strict Mode lock, automated schedules, and 40Hz Gamma acoustic modulation.'}
               </p>
 
               {socialBreakEndMs ? (
@@ -639,7 +734,7 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
                       void triggerSelectionHaptic();
                       setActiveTab('SHIELD');
                     }}
-                    className="opal-cta flex items-center justify-center gap-1.5 py-3 text-xs font-extrabold"
+                    className="clinical-cta flex items-center justify-center gap-1.5 py-3 text-xs font-extrabold"
                   >
                     <ShieldCheck className="h-4 w-4" />
                     <span>{isTr ? 'Kalkan Merkezini Aç' : 'Open Shield Hub'}</span>
@@ -665,23 +760,23 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
         )}
 
         {/* =================================================================
-         * TAB 3: OYUNLAR / GAMES (ALL 16 PROCEDURAL BRAIN & FOCUS GAMES)
+         * TAB 3: EGZERSİZLER / TRAININGS (16 CLINICAL ATTENTION TRAININGS)
          * =============================================================== */}
         {activeTab === 'EXERCISES' && (
           <div className="space-y-4">
             <header>
               <div className="flex items-center justify-between">
                 <h1 className="text-[23px] font-extrabold tracking-tight text-ink">
-                  {isTr ? 'Zihin & Odak Arenası' : 'Brain & Focus Arena'}
+                  {isTr ? 'Bilişsel Odak Egzersizleri' : 'Cognitive Focus Trainings'}
                 </h1>
-                <span className="rounded-full bg-accentSoft px-3 py-1 text-xs font-extrabold text-accent">
-                  {isTr ? '16 Oyun · Sonsuz Mod' : '16 Games · Endless'}
+                <span className="clinical-badge">
+                  {isTr ? '16 Klinik Egzersiz' : '16 Clinical Trainings'}
                 </span>
               </div>
               <p className="mt-1 text-[13.5px] font-medium text-muted">
                 {isTr
-                  ? 'Seviyen yükseldikçe her oyun yeni kurallar, hız ve prosedürel tablolar üretir.'
-                  : 'Every game mutates its boards, rules, and speed dynamically as you level up.'}
+                  ? 'Her egzersiz görsel dikkat, dürtü freni, çalışma belleği ve zihinsel esnekliği prosedürel olarak çalıştırır.'
+                  : 'Procedural clinical drills targeting visual scanning, impulse braking, working memory, and rule flexibility.'}
               </p>
 
               {/* Category Filter Pills */}
@@ -707,7 +802,7 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
                       }}
                       className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-extrabold transition-colors ${
                         active
-                          ? 'bg-accent text-white shadow-sm'
+                          ? 'bg-actionFill text-white shadow-sm'
                           : 'border border-hairline bg-card text-muted'
                       }`}
                     >
@@ -720,32 +815,28 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
 
             <div className="space-y-3">
               {filteredArenaGames.map((g, idx) => {
-                const lv = Math.max(1, gameLevels[g.id] ?? 1);
-                const best = gameHighScores[g.id] ?? 0;
+                const lastAcc = latestAccuracyByGame.get(g.id);
                 const lockedPro =
                   !hasProEntitlement && !FREE_DAILY_GAME_IDS.has(g.id);
 
                 return (
-                  <div key={g.id} className="app-card p-4">
+                  <div key={g.id} className="clinical-card p-4">
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex items-start gap-3.5">
                         <div
                           className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-white shadow-sm"
                           style={{ backgroundColor: g.accentHex }}
                         >
-                          <Sparkles className="h-6 w-6" />
+                          <Activity className="h-6 w-6" />
                         </div>
                         <div>
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="text-[16px] font-extrabold text-ink">
                               {g.title[locale]}
                             </span>
-                            <span className="rounded-lg bg-surface px-2 py-0.5 text-[11px] font-extrabold text-accent">
-                              Sv.{lv}
-                            </span>
-                            {best > 0 && (
-                              <span className="clinical-metric text-[11px] font-bold text-optimal">
-                                ★ {best}
+                            {lastAcc !== undefined && (
+                              <span className="clinical-badge clinical-badge-teal !py-0 !text-[11px]">
+                                %{lastAcc} {isTr ? 'Son Doğruluk' : 'Last Acc'}
                               </span>
                             )}
                           </div>
@@ -774,7 +865,7 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
                       className={`mt-3.5 flex w-full items-center justify-center gap-2 rounded-2xl py-3 text-[14px] font-extrabold transition-all active:scale-[0.99] ${
                         lockedPro
                           ? 'bg-amber-500 text-white shadow-sm'
-                          : 'bg-accentSoft text-accent hover:bg-accent hover:text-white'
+                          : 'bg-accentSoft text-accent hover:bg-actionFill hover:text-white'
                       }`}
                     >
                       {lockedPro ? (
@@ -789,7 +880,7 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
                       ) : (
                         <>
                           <Play className="h-4 w-4 fill-current" />
-                          <span>{isTr ? 'Oyna' : 'Play Now'}</span>
+                          <span>{isTr ? 'Başlat' : 'Start Training'}</span>
                         </>
                       )}
                     </button>
@@ -801,7 +892,7 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
         )}
 
         {/* =================================================================
-         * TAB 4: GELİŞİM / STATS (0–1000 FOCUS INDEX, SPEED MS, RCI CHART, LOG)
+         * TAB 4: GELİŞİM / STATS (AUTHENTIC SCIENTIFIC METRICS & RCI TRAJECTORY)
          * =============================================================== */}
         {activeTab === 'RCI_CHART' && (
           <div className="space-y-4">
@@ -814,208 +905,277 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
                   {t.protocol.rciView.subtitle}
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={onOpenLatestReport}
-                className="shrink-0 rounded-xl border border-hairline bg-card px-3 py-2 text-xs font-extrabold text-accent shadow-sm"
-              >
-                {isTr ? 'Detaylı Karne' : 'Full Card'}
-              </button>
+              {latestSession && (
+                <button
+                  type="button"
+                  onClick={onOpenLatestReport}
+                  className="shrink-0 rounded-xl border border-hairline bg-card px-3 py-2 text-xs font-extrabold text-accent shadow-sm"
+                >
+                  {isTr ? 'Detaylı Karne' : 'Full Card'}
+                </button>
+              )}
             </header>
 
-            {/* Quick KPI Summary Grid */}
+            {/* Primary Scientific KPI Grid (Zero fabricated fallbacks) */}
             <div className="grid grid-cols-3 gap-2.5">
-              <div className="app-card p-3.5 text-center">
-                <div className="text-[11.5px] font-bold text-muted">
-                  {isTr ? 'Odak Endeksi' : 'Focus Index'}
+              <div className="clinical-card p-3.5 text-center">
+                <div className="text-[11px] font-bold text-muted">
+                  {isTr ? 'CII Skoru' : 'CII Score'}
                 </div>
                 <div className="clinical-metric mt-1 text-[20px] font-extrabold text-accent">
-                  {focusIndex1000}
+                  {assessmentSummary ? `${assessmentSummary.ciiScore}` : '—'}
                 </div>
               </div>
-              <div className="app-card p-3.5 text-center">
-                <div className="text-[11.5px] font-bold text-muted">
-                  {isTr ? 'Tepki Hızı' : 'Speed'}
+              <div className="clinical-card p-3.5 text-center">
+                <div className="text-[11px] font-bold text-muted">
+                  {isTr ? 'Medyan RT' : 'Median RT'}
                 </div>
                 <div className="clinical-metric mt-1 text-[20px] font-extrabold text-optimal">
-                  {latestSession?.report.rawMedianRtMs ?? 284}ms
+                  {assessmentSummary ? `${assessmentSummary.medianRtMs} ms` : '—'}
                 </div>
               </div>
-              <div className="app-card p-3.5 text-center">
-                <div className="text-[11.5px] font-bold text-muted">
-                  {isTr ? 'Oyun Sayısı' : 'Workouts'}
+              <div className="clinical-card p-3.5 text-center">
+                <div className="text-[11px] font-bold text-muted">
+                  {isTr ? '7g Odak' : '7d Focus'}
                 </div>
                 <div className="clinical-metric mt-1 text-[20px] font-extrabold text-ink">
-                  {exerciseHistory.length}
+                  {formatDurationSummary(focusMetrics.verifiedFocusSeconds7d, locale)}
                 </div>
               </div>
             </div>
 
-            {/* Trajectory Chart Card */}
-            <div className="app-card p-4">
-              {(() => {
-                const svgW = 340;
-                const svgH = 190;
-                const padL = 36;
-                const padR = 18;
-                const padT = 20;
-                const padB = 30;
-                const plotW = svgW - padL - padR;
-                const plotH = svgH - padT - padB;
+            {/* Secondary Clinical Battery + Training Telemetry */}
+            <div className="clinical-card grid grid-cols-2 gap-3 p-4 text-xs">
+              <div>
+                <div className="font-bold text-muted">
+                  {isTr ? 'SART Dürtü Hatası' : 'SART Commission Err'}
+                </div>
+                <div className="clinical-metric mt-0.5 text-sm font-extrabold text-ink">
+                  {assessmentSummary
+                    ? `%${assessmentSummary.commissionErrorPercent}`
+                    : '—'}
+                </div>
+              </div>
+              <div>
+                <div className="font-bold text-muted">
+                  {isTr ? 'Kural Geçiş Maliyeti' : 'Net Switch Cost'}
+                </div>
+                <div className="clinical-metric mt-0.5 text-sm font-extrabold text-ink">
+                  {assessmentSummary ? `+${assessmentSummary.switchCostMs} ms` : '—'}
+                </div>
+              </div>
+              <div>
+                <div className="font-bold text-muted">
+                  {isTr ? 'Egzersiz Ort. Doğruluk' : 'Training Mean Acc'}
+                </div>
+                <div className="clinical-metric mt-0.5 text-sm font-extrabold text-optimal">
+                  {meanExerciseAccuracy !== null
+                    ? `%${meanExerciseAccuracy} (${exerciseHistory.length})`
+                    : `${exerciseHistory.length}`}
+                </div>
+              </div>
+              <div>
+                <div className="font-bold text-muted">
+                  {isTr ? 'Engellenen Girişimler' : 'Blocked Distractors'}
+                </div>
+                <div className="clinical-metric mt-0.5 text-sm font-extrabold text-accent">
+                  {focusMetrics.blockedAttemptsTotal}
+                </div>
+              </div>
+            </div>
 
-                const yForScore = (sc: number) =>
-                  padT + plotH - (Math.max(0, Math.min(100, sc)) / 100) * plotH;
-
-                const baseScore = baselineSession?.compositeCii ?? 50;
-                const recoveryTarget = Math.min(100, baseScore + 1.5 + 1.96 * 8.03);
-                const recoveryY = yForScore(recoveryTarget);
-
-                const points = sessions.map((s, idx) => {
-                  const x =
-                    sessions.length === 1
-                      ? padL + plotW / 2
-                      : padL + (idx / (sessions.length - 1)) * plotW;
-                  const y = yForScore(s.compositeCii);
-                  return { x, y, cii: s.compositeCii, idx };
-                });
-
-                const polylineStr = points.map((p) => `${p.x},${p.y}`).join(' ');
-
-                return (
-                  <svg
-                    viewBox={`0 0 ${svgW} ${svgH}`}
-                    className="w-full overflow-visible"
-                    role="img"
-                    aria-label={t.protocol.rciView.title}
-                  >
-                    {[0, 50, 100].map((val) => {
-                      const gy = yForScore(val);
-                      return (
-                        <g key={val}>
-                          <line
-                            x1={padL}
-                            y1={gy}
-                            x2={svgW - padR}
-                            y2={gy}
-                            stroke="var(--border-hairline)"
-                            strokeWidth="1"
-                          />
-                          <text
-                            x={padL - 8}
-                            y={gy + 4}
-                            textAnchor="end"
-                            fill="var(--text-secondary)"
-                            fontSize="11"
-                            fontWeight="700"
-                            fontFamily="JetBrains Mono, monospace"
-                          >
-                            {val}
-                          </text>
-                        </g>
-                      );
-                    })}
-
-                    {baselineSession && recoveryTarget < 99 && (
-                      <g>
-                        <line
-                          x1={padL}
-                          y1={recoveryY}
-                          x2={svgW - padR}
-                          y2={recoveryY}
-                          stroke="var(--signal-optimal)"
-                          strokeWidth="1.5"
-                          strokeDasharray="5 4"
-                        />
-                        <text
-                          x={svgW - padR}
-                          y={recoveryY - 5}
-                          textAnchor="end"
-                          fill="var(--signal-optimal)"
-                          fontSize="10"
-                          fontWeight="700"
-                          fontFamily="Plus Jakarta Sans, sans-serif"
-                        >
-                          {isTr
-                            ? `Hedef: ${Math.round(recoveryTarget)}`
-                            : `Goal: ${Math.round(recoveryTarget)}`}
-                        </text>
-                      </g>
-                    )}
-
-                    {points.length >= 2 && (
-                      <polyline
-                        fill="none"
-                        stroke="var(--accent-primary)"
-                        strokeWidth="3.5"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        points={polylineStr}
-                      />
-                    )}
-
-                    {points.map((p) => (
-                      <g key={p.idx}>
-                        <circle
-                          cx={p.x}
-                          cy={p.y}
-                          r="6"
-                          fill="var(--accent-primary)"
-                          stroke="var(--bg-card)"
-                          strokeWidth="2.5"
-                        />
-                        <text
-                          x={p.x}
-                          y={p.y - 12}
-                          textAnchor="middle"
-                          fill="var(--text-primary)"
-                          fontSize="12"
-                          fontWeight="800"
-                          fontFamily="JetBrains Mono, monospace"
-                        >
-                          {p.cii}
-                        </text>
-                        <text
-                          x={p.x}
-                          y={svgH - 6}
-                          textAnchor="middle"
-                          fill="var(--text-secondary)"
-                          fontSize="11"
-                          fontWeight="700"
-                          fontFamily="Plus Jakarta Sans, sans-serif"
-                        >
-                          {p.idx === 0
-                            ? t.protocol.rciView.chartBaselineLabel
-                            : `${p.idx + 1}. Test`}
-                        </text>
-                      </g>
-                    ))}
-                  </svg>
-                );
-              })()}
-
-              {sessions.length < 2 ? (
-                <p className="mt-3 rounded-2xl bg-surface p-3 text-[13px] font-medium text-muted">
-                  {t.protocol.rciView.emptySingleSession}
-                </p>
-              ) : (
-                latestRci && (
-                  <div className="mt-3 rounded-2xl bg-optimalSoft p-3 text-[13.5px] font-extrabold text-optimal">
-                    {t.protocol.rciView.classifications[latestRci.classification]}
+            {/* Trajectory Chart Card (Authentic Empty State when sessions.length === 0) */}
+            <div className="clinical-card p-4">
+              {sessions.length === 0 ? (
+                <div className="space-y-3 py-4 text-center">
+                  <div className="text-[15px] font-extrabold text-ink">
+                    {isTr
+                      ? 'Henüz Bazal Değerlendirme Yok'
+                      : 'No Baseline Assessment Yet'}
                   </div>
-                )
+                  <p className="text-xs font-medium leading-relaxed text-muted">
+                    {isTr
+                      ? 'Uzunlamasına CII ve RCI eğrinizi başlatmak için 75 saniyelik psikofizik odak ölçümünü tamamlayın.'
+                      : 'Complete your 75-second psychophysical battery to establish your baseline CII score and longitudinal RCI curve.'}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={onStartWeeklyRetest}
+                    className="clinical-cta inline-flex items-center gap-2 px-5 py-3 text-xs font-extrabold"
+                  >
+                    <Zap className="h-4 w-4" />
+                    <span>
+                      {isTr ? '75 sn Bazal Testi Başlat' : 'Start 75s Baseline Test'}
+                    </span>
+                  </button>
+                </div>
+              ) : (
+                <>
+                  {(() => {
+                    const svgW = 340;
+                    const svgH = 190;
+                    const padL = 36;
+                    const padR = 18;
+                    const padT = 20;
+                    const padB = 30;
+                    const plotW = svgW - padL - padR;
+                    const plotH = svgH - padT - padB;
+
+                    const yForScore = (sc: number) =>
+                      padT + plotH - (Math.max(0, Math.min(100, sc)) / 100) * plotH;
+
+                    const baseScore = baselineSession!.compositeCii;
+                    const recoveryTarget = Math.min(100, baseScore + 1.5 + 1.96 * 8.03);
+                    const recoveryY = yForScore(recoveryTarget);
+
+                    const points = sessions.map((s, idx) => {
+                      const x =
+                        sessions.length === 1
+                          ? padL + plotW / 2
+                          : padL + (idx / (sessions.length - 1)) * plotW;
+                      const y = yForScore(s.compositeCii);
+                      return { x, y, cii: s.compositeCii, idx };
+                    });
+
+                    const polylineStr = points.map((p) => `${p.x},${p.y}`).join(' ');
+
+                    return (
+                      <svg
+                        viewBox={`0 0 ${svgW} ${svgH}`}
+                        className="w-full overflow-visible"
+                        role="img"
+                        aria-label={t.protocol.rciView.title}
+                      >
+                        {[0, 50, 100].map((val) => {
+                          const gy = yForScore(val);
+                          return (
+                            <g key={val}>
+                              <line
+                                x1={padL}
+                                y1={gy}
+                                x2={svgW - padR}
+                                y2={gy}
+                                stroke="var(--border-hairline)"
+                                strokeWidth="1"
+                              />
+                              <text
+                                x={padL - 8}
+                                y={gy + 4}
+                                textAnchor="end"
+                                fill="var(--text-secondary)"
+                                fontSize="11"
+                                fontWeight="700"
+                                fontFamily="var(--font-mono)"
+                              >
+                                {val}
+                              </text>
+                            </g>
+                          );
+                        })}
+
+                        {recoveryTarget < 99 && (
+                          <g>
+                            <line
+                              x1={padL}
+                              y1={recoveryY}
+                              x2={svgW - padR}
+                              y2={recoveryY}
+                              stroke="var(--signal-optimal)"
+                              strokeWidth="1.5"
+                              strokeDasharray="5 4"
+                            />
+                            <text
+                              x={svgW - padR}
+                              y={recoveryY - 5}
+                              textAnchor="end"
+                              fill="var(--signal-optimal)"
+                              fontSize="10"
+                              fontWeight="700"
+                              fontFamily="var(--font-sans)"
+                            >
+                              {isTr
+                                ? `Hedef: ${Math.round(recoveryTarget)}`
+                                : `Goal: ${Math.round(recoveryTarget)}`}
+                            </text>
+                          </g>
+                        )}
+
+                        {points.length >= 2 && (
+                          <polyline
+                            fill="none"
+                            stroke="var(--accent-primary)"
+                            strokeWidth="3.5"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            points={polylineStr}
+                          />
+                        )}
+
+                        {points.map((p) => (
+                          <g key={p.idx}>
+                            <circle
+                              cx={p.x}
+                              cy={p.y}
+                              r="6"
+                              fill="var(--accent-primary)"
+                              stroke="var(--bg-card)"
+                              strokeWidth="2.5"
+                            />
+                            <text
+                              x={p.x}
+                              y={p.y - 12}
+                              textAnchor="middle"
+                              fill="var(--text-primary)"
+                              fontSize="12"
+                              fontWeight="800"
+                              fontFamily="var(--font-mono)"
+                            >
+                              {p.cii}
+                            </text>
+                            <text
+                              x={p.x}
+                              y={svgH - 6}
+                              textAnchor="middle"
+                              fill="var(--text-secondary)"
+                              fontSize="11"
+                              fontWeight="700"
+                              fontFamily="var(--font-sans)"
+                            >
+                              {p.idx === 0
+                                ? t.protocol.rciView.chartBaselineLabel
+                                : `${p.idx + 1}. Test`}
+                            </text>
+                          </g>
+                        ))}
+                      </svg>
+                    );
+                  })()}
+
+                  {sessions.length < 2 ? (
+                    <p className="mt-3 rounded-2xl bg-surface p-3 text-[13px] font-medium text-muted">
+                      {t.protocol.rciView.emptySingleSession}
+                    </p>
+                  ) : (
+                    latestRci && (
+                      <div className="mt-3 rounded-2xl bg-optimalSoft p-3 text-[13.5px] font-extrabold text-optimal">
+                        {t.protocol.rciView.classifications[latestRci.classification]}
+                      </div>
+                    )
+                  )}
+                </>
               )}
             </div>
 
             {/* Workout Log */}
-            <div className="app-card p-4">
+            <div className="clinical-card p-4">
               <div className="text-[13.5px] font-extrabold text-ink">
-                {isTr ? 'Antrenman Kayıt Defteri' : 'Recent Brain Workout Log'}
+                {isTr ? 'Egzersiz Kayıt Defteri' : 'Recent Cognitive Training Log'}
               </div>
               {exerciseHistory.length === 0 ? (
                 <p className="mt-2 text-xs font-medium text-muted">
                   {isTr
-                    ? 'Tamamladığın her oyunun doğruluk ve hız kaydı burada listelenir.'
-                    : 'Every completed brain game session and accuracy score will appear here.'}
+                    ? 'Tamamladığın her egzersizin doğruluk ve süre kaydı burada listelenir.'
+                    : 'Every completed training session and accuracy score will appear here.'}
                 </p>
               ) : (
                 <div className="mt-2 divide-y divide-hairline text-[13.5px]">
@@ -1041,7 +1201,7 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
             <button
               type="button"
               onClick={onStartWeeklyRetest}
-              className="primary-cta flex w-full items-center justify-center gap-2 py-4 text-[15.5px] font-extrabold"
+              className="clinical-cta flex w-full items-center justify-center gap-2 py-4 text-[15.5px] font-extrabold"
             >
               <Zap className="h-5 w-5" />
               <span>{t.protocol.rciView.triggerRetestBtn}</span>
@@ -1051,7 +1211,7 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
         )}
 
         {/* =================================================================
-         * TAB 5: PROFİL / PROFILE (ACCOUNT, PROFILE GOALS & SUBSCRIPTION CANCELLATION CENTER)
+         * TAB 5: PROFİL / PROFILE (ACCOUNT, CLINICAL SUMMARY & SUBSCRIPTION CENTER)
          * =============================================================== */}
         {activeTab === 'SETTINGS' && (
           <div className="space-y-4">
@@ -1068,10 +1228,10 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
               </p>
             </header>
 
-            {/* 1. Personal Profile, Avatar, Streak/XP Summary & Focus Goals Card */}
-            <section className="app-card space-y-4 p-4">
+            {/* 1. Personal Profile, Clinical Summary & Focus Goals Card */}
+            <section className="clinical-card space-y-4 p-4">
               <div className="flex items-center gap-3.5">
-                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-600 via-sky-500 to-emerald-500 text-[20px] font-extrabold text-white shadow-md">
+                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-600 to-teal-600 text-[20px] font-extrabold text-white shadow-md">
                   {(nameInput.trim()[0] ?? 'A').toUpperCase()}
                 </div>
                 <div className="flex-1">
@@ -1094,30 +1254,30 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
                 </div>
               </div>
 
-              {/* Streak & XP Rank Summary Strip */}
+              {/* Clinical Longitudinal Summary Strip */}
               <div className="grid grid-cols-3 gap-2 rounded-2xl bg-surface p-3 text-center">
                 <div>
                   <div className="text-[11px] font-bold text-muted">
-                    {isTr ? 'Aktif Seri' : 'Streak'}
+                    {isTr ? 'Son CII' : 'Latest CII'}
                   </div>
-                  <div className="clinical-metric mt-0.5 text-[15px] font-extrabold text-amber-600 dark:text-amber-400">
-                    🔥 {currentStreak} {isTr ? 'gün' : 'd'}
+                  <div className="clinical-metric mt-0.5 text-[15px] font-extrabold text-accent">
+                    {assessmentSummary ? `${assessmentSummary.ciiScore}/100` : '—'}
                   </div>
                 </div>
                 <div className="border-x border-hairline px-1">
                   <div className="text-[11px] font-bold text-muted">
-                    {isTr ? 'Ünvan' : 'Rank'}
+                    {isTr ? '7g Odak' : '7d Focus'}
                   </div>
-                  <div className="mt-0.5 truncate text-[12.5px] font-extrabold text-accent">
-                    Sv.{rankInfo.levelNum} · {rankInfo.rankName}
+                  <div className="clinical-metric mt-0.5 truncate text-[15px] font-extrabold text-ink">
+                    {formatDurationSummary(focusMetrics.verifiedFocusSeconds7d, locale)}
                   </div>
                 </div>
                 <div>
                   <div className="text-[11px] font-bold text-muted">
-                    {isTr ? 'Toplam XP' : 'Total XP'}
+                    {isTr ? 'Protokol' : 'Protocol'}
                   </div>
                   <div className="clinical-metric mt-0.5 text-[15px] font-extrabold text-optimal">
-                    {totalXp} XP
+                    {completedProtocolDaysCount}/21
                   </div>
                 </div>
               </div>
@@ -1235,7 +1395,7 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
                         }}
                         className={`clinical-metric rounded-xl border py-2 text-xs font-extrabold ${
                           profile.ageBracket === ab
-                            ? 'border-accent bg-accent text-white'
+                            ? 'border-accent bg-actionFill text-white'
                             : 'border-hairline bg-surface text-ink'
                         }`}
                       >
@@ -1308,9 +1468,9 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
                   <button
                     type="button"
                     onClick={onOpenPaywall}
-                    className="opal-cta flex w-full items-center justify-center gap-2 py-3.5 text-[14px] font-extrabold"
+                    className="clinical-cta flex w-full items-center justify-center gap-2 py-3.5 text-[14px] font-extrabold"
                   >
-                    <Sparkles className="h-4 w-4" />
+                    <Zap className="h-4 w-4" />
                     <span>
                       {isTr
                         ? '3 Gün Ücretsiz Denemeyi Başlat (0 TL)'
@@ -1326,7 +1486,7 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
                     void triggerSelectionHaptic();
                     void billingService.openStoreSubscriptionManagement();
                   }}
-                  className="flex w-full items-center justify-between rounded-2xl border-2 border-accent bg-accentSoft px-4 py-3.5 text-left text-[13.5px] font-extrabold text-accent transition-colors hover:bg-accent hover:text-white"
+                  className="flex w-full items-center justify-between rounded-2xl border-2 border-accent bg-accentSoft px-4 py-3.5 text-left text-[13.5px] font-extrabold text-accent transition-colors hover:bg-actionFill hover:text-white"
                 >
                   <span className="inline-flex items-center gap-2">
                     <ShieldCheck className="h-4 w-4 shrink-0" />
@@ -1376,6 +1536,7 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
                   onClick={() => {
                     void triggerSelectionHaptic();
                     void billingService.restorePurchases().then((res) => {
+                      if (res.restored) onEntitlementRestored?.();
                       setRestoreFeedback(
                         res.restored
                           ? t.paywall.restoreSuccessMsg
@@ -1390,8 +1551,8 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
               </div>
             </section>
 
-            {/* 3. App Preferences (Sound, Notifications, Opal Night / Light Theme, Language) */}
-            <section className="app-card space-y-4 p-4">
+            {/* 3. App Preferences (Sound, Notifications, Dark Clinical / Light Theme, Language) */}
+            <section className="clinical-card space-y-4 p-4">
               {/* Sound Effects Toggle */}
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
@@ -1402,12 +1563,12 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
                   )}
                   <div>
                     <div className="text-[14.5px] font-extrabold text-ink">
-                      {isTr ? 'Oyun Ses Efektleri' : 'Game Sound Effects'}
+                      {isTr ? 'Egzersiz Ses Efektleri' : 'Training Sound Effects'}
                     </div>
                     <div className="text-xs font-medium text-muted">
                       {isTr
-                        ? 'Dokunma tınıları ve seviye geçiş akorları'
-                        : 'Tactile hit chimes and victory chords'}
+                        ? 'Dokunma tınıları ve tamamlama akorları'
+                        : 'Tactile hit chimes and completion chords'}
                     </div>
                   </div>
                 </div>
@@ -1474,7 +1635,7 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
                 </button>
               </div>
 
-              {/* Theme Selector: Opal Night vs Light */}
+              {/* Theme Selector: Dark Clinical vs Light */}
               <div className="border-t border-hairline pt-3.5">
                 <div className="text-xs font-bold text-muted">
                   {isTr ? 'Görünüm Teması' : 'Appearance Theme'}
@@ -1488,12 +1649,12 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
                     }}
                     className={`inline-flex items-center justify-center gap-1.5 rounded-xl border py-2.5 text-xs font-extrabold transition-all ${
                       theme === 'dark'
-                        ? 'border-accent bg-accent text-white shadow-sm'
+                        ? 'border-accent bg-actionFill text-white shadow-sm'
                         : 'border-hairline bg-surface text-ink'
                     }`}
                   >
                     <Moon className="h-3.5 w-3.5" />
-                    <span>{isTr ? 'Obsidyen Gece' : 'Obsidian Night'}</span>
+                    <span>{isTr ? 'Koyu Klinik' : 'Dark Mode'}</span>
                   </button>
 
                   <button
@@ -1504,7 +1665,7 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
                     }}
                     className={`inline-flex items-center justify-center gap-1.5 rounded-xl border py-2.5 text-xs font-extrabold transition-all ${
                       theme === 'light'
-                        ? 'border-accent bg-accent text-white shadow-sm'
+                        ? 'border-accent bg-actionFill text-white shadow-sm'
                         : 'border-hairline bg-surface text-ink'
                     }`}
                   >
@@ -1528,7 +1689,7 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
                     }}
                     className={`rounded-xl border py-2.5 text-xs font-extrabold transition-all ${
                       locale === 'tr'
-                        ? 'border-accent bg-accent text-white shadow-sm'
+                        ? 'border-accent bg-actionFill text-white shadow-sm'
                         : 'border-hairline bg-surface text-ink'
                     }`}
                   >
@@ -1543,7 +1704,7 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
                     }}
                     className={`rounded-xl border py-2.5 text-xs font-extrabold transition-all ${
                       locale === 'en'
-                        ? 'border-accent bg-accent text-white shadow-sm'
+                        ? 'border-accent bg-actionFill text-white shadow-sm'
                         : 'border-hairline bg-surface text-ink'
                     }`}
                   >
@@ -1554,7 +1715,7 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
             </section>
 
             {/* 4. 17 Scientific References, Latest Scorecard, Support & Legal */}
-            <section className="app-card space-y-2 p-4">
+            <section className="clinical-card space-y-2 p-4">
               <button
                 type="button"
                 onClick={onOpenLatestReport}
@@ -1641,7 +1802,7 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
        * (`fixed inset-x-0 bottom-0 z-40` — Never scrolls off-screen!)
        * ================================================================= */}
       <nav
-        className="frosted-nav fixed inset-x-0 bottom-0 z-40 border-t border-hairline bg-card backdrop-blur-xl"
+        className="frosted-nav fixed inset-x-0 bottom-0 z-40 border-t border-hairline bg-card/85 backdrop-blur-xl"
         style={{
           paddingBottom: 'max(10px, env(safe-area-inset-bottom))',
           paddingTop: '7px',
@@ -1710,7 +1871,7 @@ export const ProtocolDashboardScreen: React.FC<ProtocolDashboardScreenProps> = (
           aria-modal="true"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-6 text-ink backdrop-blur-sm"
         >
-          <div className="app-card max-w-md p-6">
+          <div className="clinical-card max-w-md p-6">
             <h2 className="text-[18px] font-extrabold text-deviation">
               {t.protocol.settings.dataEraseConfirmTitle}
             </h2>

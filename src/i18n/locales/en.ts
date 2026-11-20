@@ -21,6 +21,8 @@ export const enLocale: TranslationSchema = {
     offlineBadge: 'Offline',
     interruptedRestartNotice:
       'Because the app went to the background, this 25-second round has been cleanly reset.',
+    warmupInterruptedNotice:
+      'Because the app went to the background, the 4-second warmup has been cleanly reset.',
     readyStartBtn: 'Got It, Start',
   },
   welcome: {
@@ -33,13 +35,13 @@ export const enLocale: TranslationSchema = {
     card1Desc: 'Test your reflex brake, reaction speed, and rule-switching agility.',
     card2Title: 'Clear Focus Scorecard (0–100)',
     card2Desc: 'See exactly where your focus is strong and where distractions pull you away.',
-    card3Title: '12 Brain & Focus Games',
-    card3Desc: 'Endless procedural levels, daily streaks, and smart social feed nudges.',
+    card3Title: '16 Clinical Attention Trainings',
+    card3Desc: 'Evidence-based attention, memory, agility trainings and real OS-level app blocking.',
     ageBracketLabel: 'Pick your age group for accurate peer comparison:',
     specDurationLabel: 'Test Time',
     specDurationValue: 'Only 75 Seconds',
     specPrivacyLabel: 'Variety',
-    specPrivacyValue: '12 Games · Endless Levels',
+    specPrivacyValue: '16 Clinical Trainings',
     startButton: 'Start Initial Focus Test (75s)',
     resumeDashboardButton: 'Open Daily Focus Arena',
     viewReportButton: 'View My Focus Scorecard',
@@ -127,6 +129,7 @@ export const enLocale: TranslationSchema = {
     bodyNote:
       'Your millisecond response times have been saved on your phone. Proceed to the next step.',
     decoyButton: 'SHOW MY RESULTS',
+    preparingResults: 'Preparing your results...',
     sealAriaLabel: 'Top-right memory challenge square',
   },
   psychometrics: {
@@ -467,7 +470,7 @@ export const enLocale: TranslationSchema = {
     batchEveningTitle: 'Atentia · Evening Wind-Down',
     batchEveningBody: 'Give your eyes and mind a calm break from fast scrolling tonight.',
     dailyExerciseTitle: 'Atentia · Your 2-Minute Brain Exercise Is Ready',
-    dailyExerciseBody: 'Complete today’s quick visual focus exercise to keep your streak going!',
+    dailyExerciseBody: 'Your daily 2-minute visual attention training is ready.',
     weeklyRciTitle: 'Atentia · Weekly 75s Focus Check-In',
     weeklyRciBody: 'See how much your focus score improved this week in just 75 seconds!',
     trialReminderTitle: 'Atentia · Free Trial Heads-Up',

@@ -21,6 +21,8 @@ export const trLocale: TranslationSchema = {
     offlineBadge: 'Çevrimdışı',
     interruptedRestartNotice:
       'Uygulama arka plana alındığı için bu 25 saniyelik oyun baştan hazırlandı.',
+    warmupInterruptedNotice:
+      'Uygulama arka plana alındığı için 4 saniyelik ısınma baştan hazırlandı.',
     readyStartBtn: 'Anladım, Başlat',
   },
   welcome: {
@@ -33,13 +35,13 @@ export const trLocale: TranslationSchema = {
     card1Desc: 'Refleks freni, tepki hızı ve hızlı kural değiştirme testi.',
     card2Title: 'Net Odak Karnesi (0–100)',
     card2Desc: 'Hangi alanda güçlüsün, nerede dikkatin dağılıyor tek bakışta gör.',
-    card3Title: '12 Farklı Zihin & Odak Oyunu',
-    card3Desc: 'Sonsuz seviye, günlük seri ve kestirmesiz sosyal medya farkındalık kalkanı.',
+    card3Title: '16 Bilimsel Dikkat Egzersizi',
+    card3Desc: 'Dikkat, hafıza ve zihinsel çeviklik egzersizleri ile işletim sistemi düzeyinde uygulama kalkanı.',
     ageBracketLabel: 'Kendi yaş grubunla kıyaslamak için yaşını seç:',
     specDurationLabel: 'Toplam Süre',
     specDurationValue: 'Sadece 75 Saniye',
     specPrivacyLabel: 'Çeşitlilik',
-    specPrivacyValue: '12 Oyun · Sonsuz Seviye',
+    specPrivacyValue: '16 Klinik Egzersiz',
     startButton: 'İlk Odak Testine Başla (75 sn)',
     resumeDashboardButton: 'Günlük Antrenman Arenasına Dön',
     viewReportButton: 'Odak Karnemi Gör',
@@ -127,6 +129,7 @@ export const trLocale: TranslationSchema = {
     bodyNote:
       'Tepki sürelerin başarıyla kaydedildi. Devam etmek için bir sonraki adıma geçebilirsin.',
     decoyButton: 'SONUCU GÖSTER',
+    preparingResults: 'Sonuçların hazırlanıyor...',
     sealAriaLabel: 'Sağ üst hafıza kutucuğu',
   },
   psychometrics: {
@@ -467,7 +470,7 @@ export const trLocale: TranslationSchema = {
     batchEveningTitle: 'Atentia · Akşam Ekran Dinlenmesi',
     batchEveningBody: 'Saat 21:00 sonrası gözlerini ve zihnini dinlendirmeyi unutma.',
     dailyExerciseTitle: 'Atentia · 2 Dakikalık Zihin Egzersizin Hazır',
-    dailyExerciseBody: 'Bugünkü göz ve odak egzersizini tamamlayarak serini koru!',
+    dailyExerciseBody: 'Günlük 2 dakikalık görsel dikkat egzersizin hazır.',
     weeklyRciTitle: 'Atentia · Haftalık 75 sn Odak Kontrolü',
     weeklyRciBody: 'Bu hafta odak puanın ne kadar yükseldi? 75 saniyede hemen ölç!',
     trialReminderTitle: 'Atentia · Ücretsiz Deneme Hatırlatması',

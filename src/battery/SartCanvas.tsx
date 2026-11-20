@@ -35,6 +35,8 @@ export const WarmupCanvas: React.FC<WarmupCanvasProps> = React.memo(
       let stimOnsetMs = 0;
       let tapFlashUntil = 0;
       let finished = false;
+      let destroyed = false;
+      let completeTimerId: number | null = null;
 
       runner.start(
         (ctx, w, h, nowMs, hz, colors) => {
@@ -93,12 +95,14 @@ export const WarmupCanvas: React.FC<WarmupCanvasProps> = React.memo(
           ctx.lineWidth = 1.5;
           ctx.stroke();
 
-          if (!finished) {
+          if (!finished && !destroyed) {
             if (trialIdx >= isis.length || totalElapsed >= 4000) {
               phase = 'DONE';
               finished = true;
               const finalHz = runner.getEstimatedHz();
-              window.setTimeout(() => {
+              completeTimerId = window.setTimeout(() => {
+                completeTimerId = null;
+                if (destroyed) return;
                 onCompleteRef.current(recorded, finalHz);
               }, 0);
             } else if (phase === 'ISI') {
@@ -192,6 +196,11 @@ export const WarmupCanvas: React.FC<WarmupCanvasProps> = React.memo(
       );
 
       return () => {
+        destroyed = true;
+        if (completeTimerId !== null) {
+          window.clearTimeout(completeTimerId);
+          completeTimerId = null;
+        }
         runner.destroy();
       };
     }, [sessionId, badgeLabel, instructionText, touchZoneLabel]);
@@ -249,9 +258,11 @@ export const SartCanvas: React.FC<SartCanvasProps> = React.memo(
       let activeIndex = -1;
       let tapFlashUntil = 0;
       let finished = false;
+      let destroyed = false;
+      let completeTimerId: number | null = null;
 
       const finalizeSart = (finalHz: number) => {
-        if (finished) return;
+        if (finished || destroyed) return;
         finished = true;
         const output: RawTrialRecord[] = sequence.map((item, idx) => {
           const state = trialRecords[idx]!;
@@ -261,7 +272,7 @@ export const SartCanvas: React.FC<SartCanvasProps> = React.memo(
               ? Math.round(state.tTouchPerfMs - state.tOnsetPerfMs)
               : null;
           const isAnticipatory = rtMs !== null && rtMs < 100;
-          const validWindowTap = tapped && rtMs !== null && rtMs >= 100 && rtMs <= 950;
+          const validWindowTap = tapped && rtMs !== null && rtMs >= 100 && rtMs <= 1000;
           const isCorrect = item.isNoGo ? !validWindowTap : validWindowTap;
 
           return {
@@ -285,7 +296,9 @@ export const SartCanvas: React.FC<SartCanvasProps> = React.memo(
           };
         });
 
-        window.setTimeout(() => {
+        completeTimerId = window.setTimeout(() => {
+          completeTimerId = null;
+          if (destroyed) return;
           onCompleteRef.current(output, finalHz || initialHz);
         }, 0);
       };
@@ -425,20 +438,44 @@ export const SartCanvas: React.FC<SartCanvasProps> = React.memo(
           ctx.fillText(touchZoneSub, w / 2, padTop + padHeight / 2 + 20);
         },
         (touchPerfMs) => {
-          if (finished || activeIndex < 0 || activeIndex >= 25) return;
-          tapFlashUntil = touchPerfMs + 90;
-          const rec = trialRecords[activeIndex]!;
-          if (!rec.tapped && rec.onsetRecorded) {
-            const delta = touchPerfMs - rec.tOnsetPerfMs;
-            if (delta >= 0 && delta <= 950) {
-              rec.tapped = true;
-              rec.tTouchPerfMs = touchPerfMs;
+          if (finished || destroyed || activeIndex < 0 || activeIndex >= 25) return;
+          const currRec = trialRecords[activeIndex]!;
+
+          if (activeIndex > 0 && currRec.onsetRecorded) {
+            const currDelta = touchPerfMs - currRec.tOnsetPerfMs;
+            const prevRec = trialRecords[activeIndex - 1]!;
+            const prevDelta = touchPerfMs - prevRec.tOnsetPerfMs;
+            if (
+              !prevRec.tapped &&
+              prevRec.onsetRecorded &&
+              currDelta < 80 &&
+              prevDelta >= 0 &&
+              prevDelta <= 1000
+            ) {
+              prevRec.tapped = true;
+              prevRec.tTouchPerfMs = touchPerfMs;
+              tapFlashUntil = touchPerfMs + 90;
+              return;
+            }
+          }
+
+          if (!currRec.tapped && currRec.onsetRecorded) {
+            const delta = touchPerfMs - currRec.tOnsetPerfMs;
+            if (delta >= -5 && delta <= 1000) {
+              currRec.tapped = true;
+              currRec.tTouchPerfMs = Math.max(currRec.tOnsetPerfMs, touchPerfMs);
+              tapFlashUntil = touchPerfMs + 90;
             }
           }
         }
       );
 
       return () => {
+        destroyed = true;
+        if (completeTimerId !== null) {
+          window.clearTimeout(completeTimerId);
+          completeTimerId = null;
+        }
         runner.destroy();
       };
     }, [

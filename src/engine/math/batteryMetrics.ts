@@ -21,7 +21,7 @@ export function computeSartMetrics(trials: readonly RawTrialRecord[]): SartMetri
       !t.isAnticipatory &&
       t.rtMs !== null &&
       t.rtMs >= 100 &&
-      t.rtMs <= 950
+      t.rtMs <= 1000
   );
 
   const omissionErrorTrials = goTrials.filter((t) => t.actualResponse === 'NONE');

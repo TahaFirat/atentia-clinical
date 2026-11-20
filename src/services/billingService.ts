@@ -37,6 +37,7 @@ export interface NormalizedPlanOption {
   identifier: PlanIdentifier;
   productIdentifier: string;
   planIdentifier?: string;
+  offerToken?: string;
   title: string;
   subtitle: string;
   priceString: string;
@@ -137,6 +138,12 @@ class BillingService {
         : 'https://apps.apple.com/account/subscriptions';
     if (Capacitor.isNativePlatform()) {
       try {
+        await NativePurchases.manageSubscriptions();
+        return;
+      } catch {
+        // fall through to store URL
+      }
+      try {
         await Browser.open({ url });
         return;
       } catch {
@@ -164,6 +171,7 @@ class BillingService {
       try {
         const { purchases } = await NativePurchases.getPurchases({
           productType: PURCHASE_TYPE.SUBS,
+          onlyCurrentEntitlements: true,
         });
         const validIds = new Set([
           IOS_MONTHLY_ID,
@@ -286,6 +294,7 @@ class BillingService {
               identifier: '$rc_annual',
               productIdentifier: pAnnual.identifier,
               planIdentifier: fallbackAnnual.planIdentifier,
+              offerToken: pAnnual.offerToken,
               title: fallbackAnnual.title,
               subtitle: isTr
                 ? `İlk 3 Gün Ücretsiz · Ayda sadece ${(pAnnual.price / 12).toFixed(2)} ${pAnnual.currencyCode}`
@@ -307,6 +316,7 @@ class BillingService {
               identifier: '$rc_monthly',
               productIdentifier: pMonthly.identifier,
               planIdentifier: fallbackMonthly.planIdentifier,
+              offerToken: pMonthly.offerToken,
               title: fallbackMonthly.title,
               subtitle: fallbackMonthly.subtitle,
               priceString: `${pMonthly.priceString} / ${isTr ? 'ay' : 'month'}`,
@@ -365,9 +375,18 @@ class BillingService {
         const tx = await NativePurchases.purchaseProduct({
           productIdentifier: option.productIdentifier,
           planIdentifier: option.planIdentifier,
+          offerToken: option.offerToken,
           productType: PURCHASE_TYPE.SUBS,
           quantity: 1,
         });
+        const txState = (tx as { purchaseState?: string } | undefined)?.purchaseState;
+        if (txState && txState !== 'PURCHASED') {
+          return {
+            success: false,
+            cancelled: false,
+            errorMessage: txState === 'PENDING' ? 'PURCHASE_PENDING' : 'PURCHASE_NOT_COMPLETED',
+          };
+        }
         if (tx && tx.transactionId) {
           const state: CachedEntitlementState = {
             isActive: true,

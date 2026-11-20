@@ -91,6 +91,9 @@ export const AGE_NORMATIVE_TABLE: Readonly<Record<AgeBracket, NormBracketParams>
 };
 
 function clamp(min: number, max: number, value: number): number {
+  if (Number.isNaN(value)) return (min + max) / 2;
+  if (value === -Infinity) return min;
+  if (value === Infinity) return max;
   return Math.max(min, Math.min(max, value));
 }
 
@@ -99,7 +102,9 @@ function clamp(min: number, max: number, value: number): number {
  * Abramowitz & Stegun (1964) Formula 7.1.26 polynomial approximation (max error < 1.5e-7).
  */
 export function normalCdf(z: number): number {
-  if (!Number.isFinite(z)) return 0.5;
+  if (Number.isNaN(z)) return 0.5;
+  if (z === Infinity) return 1;
+  if (z === -Infinity) return 0;
   const isNegative = z < 0;
   const absZ = Math.abs(z);
 
@@ -243,18 +248,22 @@ export function synthesizeFromComponentMetrics(params: {
   baselineCiiForRci: number | null;
   retestIndex: number;
 }): CompositeReport {
-  const norms = AGE_NORMATIVE_TABLE[params.ageBracket];
+  const norms = AGE_NORMATIVE_TABLE[params.ageBracket] ?? AGE_NORMATIVE_TABLE['25-34'];
+
+  const hasSartTrials = params.sart.goTrials > 0 || params.sart.noGoTrials > 0;
 
   // Directed Z-scores (positive Z = superior cognitive integrity)
   const zSartComm = (norms.sartCommMean - params.sart.commissionErrorPercent) / norms.sartCommSd;
-  const cSartComm = zToChronoScore(zSartComm);
+  const cSartComm = hasSartTrials ? zToChronoScore(zSartComm) : 50;
 
   // Boundary separation 'a' optimal balance around 0.13 (impulsivity < 0.09)
   const zBoundaryA = (params.ezDiffusion.boundarySeparationA - 0.125) / 0.035;
   const cBoundaryA = zToChronoScore(zBoundaryA);
 
   let cPesBalance = 55;
-  if (params.sart.pesStatus === 'OPTIMAL_NO_ERROR') {
+  if (!hasSartTrials) {
+    cPesBalance = 50;
+  } else if (params.sart.pesStatus === 'OPTIMAL_NO_ERROR') {
     cPesBalance = 84;
   } else if (params.sart.postErrorSlowingMs >= 25 && params.sart.postErrorSlowingMs <= 115) {
     cPesBalance = 78;
@@ -270,18 +279,23 @@ export function synthesizeFromComponentMetrics(params: {
   const zEzDrift = (params.ezDiffusion.driftRateV - norms.ezDriftMean) / norms.ezDriftSd;
   const cEzDrift = zToChronoScore(zEzDrift);
 
-  const lapseRatio =
+  const cPvtLapseFree =
     params.pvt.validTrialCount > 0
-      ? params.pvt.microLapseCount / params.pvt.validTrialCount
-      : 0;
-  const cPvtLapseFree = clamp(5, 98, 94 - lapseRatio * 95);
+      ? clamp(
+          5,
+          98,
+          94 - (params.pvt.microLapseCount / params.pvt.validTrialCount) * 95
+        )
+      : 50;
 
   const zSwitchCost =
     (norms.switchCostMean - params.taskSwitch.netSwitchCostMs) / norms.switchCostSd;
   const cSwitchCost = zToChronoScore(zSwitchCost);
   const cSwitchAcc = clamp(5, 98, params.taskSwitch.overallAccuracyPercent);
 
-  const cSartOmissionFree = clamp(5, 98, 95 - params.sart.omissionErrorPercent * 2.2);
+  const cSartOmissionFree = hasSartTrials
+    ? clamp(5, 98, 95 - params.sart.omissionErrorPercent * 2.2)
+    : 50;
 
   // 1. Objective Chronometric Domain Scores
   const objInhib = 0.55 * cSartComm + 0.25 * cBoundaryA + 0.2 * cPesBalance;
@@ -308,7 +322,14 @@ export function synthesizeFromComponentMetrics(params: {
     Math.round(0.28 * eInhib + 0.27 * eVigil + 0.25 * eSwitch + 0.2 * eMemory)
   );
 
-  // Age-bracket normative percentile via Phi(Z)
+  // Age-bracket normative percentile via Phi(Z).
+  // Note: `compositeCii` is already age-standardized because `zSartComm`, `zPvtTau`,
+  // `zEzDrift`, and `zSwitchCost` are Z-scored against `AGE_NORMATIVE_TABLE[ageBracket]`
+  // (~38.15% net weight with telemetry / ~42.51% without). No second age-bracket offset
+  // is subtracted here so age is never double-counted. The normative center `56` accounts
+  // for the upward baseline of percentage/pass-scaled non-Z sub-metrics (`cSwitchAcc`,
+  // `cSartOmissionFree`, `cPvtLapseFree`, `cPesBalance`, `prospectiveMemory`), and `14.2`
+  // matches `SD_norm` in `computeRci`.
   const compositeZ = (compositeCii - 56) / 14.2;
   const agePercentile = clamp(1, 99, Math.round(100 * normalCdf(compositeZ)));
 
@@ -328,6 +349,11 @@ export function synthesizeFromComponentMetrics(params: {
 
   const shortRef = `REF-${params.sessionId.replace(/[^a-zA-Z0-9]/g, '').slice(0, 4).toUpperCase() || 'CH01'}`;
 
+  const finalInhib = Math.round(eInhib);
+  const finalVigil = Math.round(eVigil);
+  const finalSwitch = Math.round(eSwitch);
+  const finalMemory = Math.round(eMemory);
+
   return {
     sessionId: params.sessionId,
     referenceCode: shortRef,
@@ -342,29 +368,29 @@ export function synthesizeFromComponentMetrics(params: {
         key: 'IMPULSE_INHIBITION',
         objectiveScore: Math.round(objInhib),
         psychometricScore: Math.round(params.psychometrics.inhib),
-        finalScore: Math.round(eInhib),
-        isDeviated: eInhib < 50,
+        finalScore: finalInhib,
+        isDeviated: finalInhib < 50,
       },
       vigil: {
         key: 'VIGILANCE_STABILITY',
         objectiveScore: Math.round(objVigil),
         psychometricScore: Math.round(params.psychometrics.vigil),
-        finalScore: Math.round(eVigil),
-        isDeviated: eVigil < 50,
+        finalScore: finalVigil,
+        isDeviated: finalVigil < 50,
       },
       switchAxis: {
         key: 'COGNITIVE_FLEXIBILITY',
         objectiveScore: Math.round(objSwitch),
         psychometricScore: Math.round(params.psychometrics.switchAxis),
-        finalScore: Math.round(eSwitch),
-        isDeviated: eSwitch < 50,
+        finalScore: finalSwitch,
+        isDeviated: finalSwitch < 50,
       },
       memory: {
         key: 'INTENTION_WORKING_MEMORY',
         objectiveScore: Math.round(objMemory),
         psychometricScore: Math.round(params.psychometrics.memory),
-        finalScore: Math.round(eMemory),
-        isDeviated: eMemory < 50,
+        finalScore: finalMemory,
+        isDeviated: finalMemory < 50,
       },
     },
     sart: params.sart,
@@ -426,11 +452,21 @@ export function buildFullCompositeReport(params: {
     .filter((t) => t.isCorrect && t.rtMs !== null && t.rtMs >= 100)
     .map((t) => t.rtMs as number);
 
-  const ezDiffusion = computeEzDiffusion(
-    Math.max(1, binaryTrials.length),
-    binaryCorrectCount,
-    binaryCorrectRts
-  );
+  const ezDiffusion: EzDiffusionResult =
+    binaryTrials.length === 0
+      ? {
+          driftRateV: 0,
+          boundarySeparationA: 0.125,
+          nonDecisionTimeTerSec: 0.2,
+          adjustedAccuracyPc: 0.5,
+          rawAccuracyPc: 0,
+          trialCount: 0,
+        }
+      : computeEzDiffusion(
+          binaryTrials.length,
+          binaryCorrectCount,
+          binaryCorrectRts
+        );
 
   // Raw Median RT across PVT-B & SART Go trials for transparent free paywall hook
   const hookRts = activeTrials
