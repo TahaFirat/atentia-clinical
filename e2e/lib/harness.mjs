@@ -455,8 +455,8 @@ export async function seedBaselineAndOpenDashboard(
 
 const TAB_PATTERNS = {
   SHIELD: /^(Shield|Kalkan)$/i,
-  PROTOCOL: /^(Today|Bugün)$/i,
-  EXERCISES: /^(Games|Oyunlar)$/i,
+  PROTOCOL: /^(Home|Today|Ana Sayfa|Bugün)$/i,
+  EXERCISES: /^(Games|Therapy|Terapi|Oyunlar)$/i,
   RCI_CHART: /^(Stats|Gelişim)$/i,
   SETTINGS: /^(Profile|Profil)$/i,
 };

@@ -12,6 +12,7 @@
   - `docs/11_USER_LIFECYCLE_NEW_VS_RETURNING_SPEC.md` — Yeni kullanıcı vs. eski (dönen) kullanıcı ayrımı ve akıllı açılış yönlendirmesi (`resolveInitialAppRoute`)
   - `docs/12_AT_A_GLANCE_UI_SIMPLICITY_AND_5_TABS_SPEC.md` — Tek bakışta anlaşılır 5 sekme mimarisi ve yalın dil sözlüğü
   - `docs/13_IMPLEMENTATION_AND_VERIFICATION_PLAN.md` — Dosya bazlı uygulama ve doğrulama matrisi
+  - `docs/14_V7_THERAPEUTIC_HOME_AND_2_5_1_RESOLUTION.md` — Apple Guideline 2.5.1 çözümü, yeni `Ana Sayfa` mimarisi, `Plus Jakarta Sans` tipografisi ve 20 bilişsel terapi modülü
   - `docs/DEVICE_VERIFICATION_CHECKLIST.md` — Fiziksel iOS (`FamilyControls`) ve Android (`UsageStatsManager`) doğrulama rehberi
 
 ---

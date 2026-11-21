@@ -2,10 +2,12 @@ import React, { useState } from 'react';
 import {
   Activity,
   ArrowRight,
+  Brain,
   CheckCircle2,
   Eye,
   Play,
   RotateCcw,
+  Sparkles,
   X,
 } from 'lucide-react';
 import { getGameById } from './gameCatalog';
@@ -30,6 +32,12 @@ import {
   PathFinderGame,
   PeripheralRadarGame,
 } from './LogicWordGames';
+import {
+  NBackStreamGame,
+  PatternMatrixGame,
+  RhythmPacerGame,
+  VisualSearchGame,
+} from './ClinicalTherapyGames';
 import { FocusStudioGame } from './FocusStudioPlayer';
 import { playVictoryChord } from '../services/soundService';
 import type { ArenaGameId, ExerciseSessionRecord } from '../types/protocol';
@@ -75,6 +83,9 @@ interface ArenaGameModalProps {
   gameId: ArenaGameId;
   dayNumber: number;
   initialVariantSeed?: number;
+  adaptiveDifficultyTier?: number;
+  guidedSessionStep?: { current: number; total: number; hasNext: boolean };
+  onAdvanceGuidedSession?: () => void;
   locale: AppLocale;
   onFinishSession: (record: ExerciseSessionRecord) => Promise<void>;
   onClose: () => void;
@@ -352,6 +363,70 @@ const GameVisualMiniPreview: React.FC<{
           </span>
         </div>
       );
+
+    case 'N_BACK_STREAM':
+      return (
+        <div className="flex items-center justify-center gap-1.5 text-xs font-extrabold">
+          <span className="rounded-lg border border-hairline bg-card px-2.5 py-1 text-blue-600">
+            ◆
+          </span>
+          <span className="text-muted">→</span>
+          <span className="rounded-lg border border-hairline bg-card px-2.5 py-1 text-amber-600">
+            ▲
+          </span>
+          <span className="text-muted">→</span>
+          <span className="rounded-lg bg-optimal px-2.5 py-1 text-white">
+            ◆ = {isTr ? '2-Geri ✓' : '2-Back ✓'}
+          </span>
+        </div>
+      );
+
+    case 'VISUAL_SEARCH':
+      return (
+        <div className="flex items-center justify-center gap-1.5 text-xs font-extrabold">
+          {['⊥', '⊤', '⊣', '⊤'].map((g, idx) => (
+            <span
+              key={idx}
+              className={`clinical-metric flex h-7 w-7 items-center justify-center rounded-lg border ${
+                g === '⊤'
+                  ? 'border-optimal bg-optimal text-white'
+                  : 'border-hairline bg-card text-muted'
+              }`}
+            >
+              {g}
+            </span>
+          ))}
+        </div>
+      );
+
+    case 'PATTERN_MATRIX':
+      return (
+        <div className="flex items-center justify-center gap-1.5 text-xs font-extrabold">
+          <span className="rounded-lg border border-hairline bg-card px-2 py-1 text-violet-600">
+            ●
+          </span>
+          <span className="rounded-lg border border-hairline bg-card px-2 py-1 text-violet-600">
+            ● ●
+          </span>
+          <span className="text-muted">→</span>
+          <span className="rounded-lg bg-violet-600 px-2.5 py-1 text-white">
+            ● ● ● ✓
+          </span>
+        </div>
+      );
+
+    case 'RHYTHM_PACER':
+      return (
+        <div className="flex items-center justify-center gap-1.5 text-xs font-extrabold">
+          <span className="rounded-full bg-sky-500/15 px-2.5 py-1 text-sky-600 dark:text-sky-300">
+            {isTr ? '3 Rehber Nabız' : '3 Guide Pulses'}
+          </span>
+          <span className="text-muted">→</span>
+          <span className="rounded-full bg-optimal px-2.5 py-1 text-white">
+            {isTr ? '3 Eşit Dokunuş ✓' : '3 Synced Taps ✓'}
+          </span>
+        </div>
+      );
   }
 };
 
@@ -359,6 +434,9 @@ export const ArenaGameModal: React.FC<ArenaGameModalProps> = ({
   gameId,
   dayNumber,
   initialVariantSeed = 1,
+  adaptiveDifficultyTier = 1,
+  guidedSessionStep,
+  onAdvanceGuidedSession,
   locale,
   onFinishSession,
   onClose,
@@ -367,7 +445,7 @@ export const ArenaGameModal: React.FC<ArenaGameModalProps> = ({
   const [stage, setStage] = useState<'INTRO' | 'PLAYING' | 'RESULT'>('INTRO');
   const [seed, setSeed] = useState(initialVariantSeed);
   const [result, setResult] = useState<ArenaGameResultPayload | null>(null);
-  const activeTier = 1;
+  const activeTier = Math.max(1, Math.min(6, adaptiveDifficultyTier));
 
   const handleGameComplete = (res: ArenaGameResultPayload) => {
     playVictoryChord();
@@ -377,7 +455,7 @@ export const ArenaGameModal: React.FC<ArenaGameModalProps> = ({
 
   const savingRef = React.useRef(false);
 
-  const persistAndContinue = async (replayAfter: boolean) => {
+  const persistAndContinue = async (mode: 'CLOSE' | 'REPLAY' | 'NEXT_STEP') => {
     if (!result || savingRef.current) return;
     savingRef.current = true;
     const rec = buildArenaExerciseRecord({
@@ -390,10 +468,12 @@ export const ArenaGameModal: React.FC<ArenaGameModalProps> = ({
     } finally {
       savingRef.current = false;
     }
-    if (replayAfter) {
+    if (mode === 'REPLAY') {
       setSeed((s) => s + 17);
       setResult(null);
       setStage('PLAYING');
+    } else if (mode === 'NEXT_STEP' && onAdvanceGuidedSession) {
+      onAdvanceGuidedSession();
     } else {
       onClose();
     }
@@ -417,76 +497,83 @@ export const ArenaGameModal: React.FC<ArenaGameModalProps> = ({
         <header className="flex items-center justify-between pb-2">
           <div className="flex items-center gap-2">
             <span className="clinical-badge">
-              {locale === 'tr' ? `Gün ${dayNumber}` : `Day ${dayNumber}`}
+              {guidedSessionStep
+                ? locale === 'tr'
+                  ? `Terapi ${guidedSessionStep.current} / ${guidedSessionStep.total}`
+                  : `Session ${guidedSessionStep.current} / ${guidedSessionStep.total}`
+                : locale === 'tr'
+                  ? `Gün ${dayNumber}`
+                  : `Day ${dayNumber}`}
             </span>
-            <span className="text-[14px] font-extrabold text-ink">
+            <span className="truncate text-[14px] font-extrabold text-ink">
               {meta.title[locale]}
             </span>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex items-center gap-1 rounded-xl border border-hairline bg-card px-3 py-1.5 text-xs font-bold text-ink shadow-sm"
+            className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-hairline bg-card px-3 py-1.5 text-xs font-bold text-ink shadow-sm"
           >
             <X className="h-4 w-4" />
             <span>{locale === 'tr' ? 'Çık' : 'Exit'}</span>
           </button>
         </header>
 
-        {/* STAGE 1: CLEAR 3-SECOND VISUAL INTRO */}
+        {/* STAGE 1: CLINICAL THERAPY BRIEFING & VISUAL PREVIEW */}
         {stage === 'INTRO' && (
           <>
-            <main className="my-auto overflow-y-auto py-2">
+            <main className="my-auto overflow-y-auto py-1.5">
               <div className="clinical-card p-5 text-center">
                 <div
-                  className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl text-white shadow-md"
+                  className="mx-auto flex h-13 w-13 items-center justify-center rounded-2xl p-3 text-white shadow-md"
                   style={{ backgroundColor: meta.accentHex }}
                 >
-                  <Activity className="h-7 w-7" />
+                  <Activity className="h-6 w-6" />
                 </div>
 
-                <h1 className="mt-3.5 text-[23px] font-extrabold tracking-tight text-ink">
+                <div className="mt-2.5 inline-flex items-center gap-1.5 rounded-full bg-accentSoft px-3 py-1 text-[11px] font-extrabold text-accent">
+                  <Brain className="h-3.5 w-3.5" />
+                  <span>{meta.neuralTarget[locale]}</span>
+                </div>
+
+                <h1 className="mt-2 text-[22px] font-extrabold tracking-tight text-ink">
                   {meta.title[locale]}
                 </h1>
-                <p className="mt-1 text-[13.5px] font-semibold text-muted">
-                  {meta.tagline[locale]}
+                <p className="mt-1 text-[13px] font-medium text-muted">
+                  {meta.realWorldBenefit[locale]}
                 </p>
 
                 {/* Live Visual Mini-Preview Banner */}
-                <div className="mt-4 rounded-2xl border border-hairline bg-surface p-3">
+                <div className="mt-3.5 rounded-2xl border border-hairline bg-surface p-3">
                   <div className="mb-2 inline-flex items-center gap-1 text-[11px] font-extrabold uppercase tracking-wider text-accent">
                     <Eye className="h-3.5 w-3.5" />
                     <span>
                       {locale === 'tr'
-                        ? 'Görsel Örnek / İpucu'
-                        : 'Visual Example / Quick Tip'}
+                        ? 'Görsel Örnek'
+                        : 'Visual Example'}
                     </span>
                   </div>
                   <GameVisualMiniPreview gameId={gameId} locale={locale} />
                 </div>
 
-                <div className="mt-3.5 rounded-2xl border-2 border-accent/25 bg-accentSoft p-3.5 text-left">
-                  <div className="text-xs font-extrabold uppercase tracking-wide text-accent">
-                    {locale === 'tr' ? 'Nasıl Uygulanır?' : 'Protocol Instructions'}
+                <div className="mt-3 rounded-2xl border border-accent/25 bg-accentSoft p-3.5 text-left">
+                  <div className="flex items-center justify-between text-xs font-extrabold text-accent">
+                    <span>
+                      {locale === 'tr' ? 'Nasıl Uygulanır?' : 'How It Works?'}
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-[11px]">
+                      <Sparkles className="h-3 w-3" />
+                      {locale === 'tr'
+                        ? `Adaptif Kademe ${activeTier}`
+                        : `Adaptive Stage ${activeTier}`}
+                    </span>
                   </div>
-                  <p className="mt-1 text-[14.5px] font-bold leading-relaxed text-ink">
+                  <p className="mt-1 text-[13.5px] font-semibold leading-relaxed text-ink">
                     {meta.howToPlay[locale]}
                   </p>
                 </div>
 
-                {/* Procedural Mutator Badges */}
-                <div className="mt-3.5 flex flex-wrap items-center justify-center gap-1.5">
-                  {meta.mutatorBadges[locale].map((b, i) => (
-                    <span
-                      key={i}
-                      className="rounded-full border border-hairline bg-surface px-3 py-1 text-xs font-bold text-muted"
-                    >
-                      ✦ {b}
-                    </span>
-                  ))}
-                </div>
-
-                <div className="mt-3.5 flex items-center justify-between rounded-xl bg-surface px-4 py-2.5 text-xs font-bold text-muted">
+                <div className="mt-3 flex items-center justify-between rounded-xl bg-surface px-3.5 py-2 text-xs font-bold text-muted">
                   <span>{meta.citation}</span>
                   <span>{meta.durationLabel[locale]}</span>
                 </div>
@@ -497,7 +584,7 @@ export const ArenaGameModal: React.FC<ArenaGameModalProps> = ({
               <button
                 type="button"
                 onClick={() => setStage('PLAYING')}
-                className="clinical-cta flex w-full items-center justify-center gap-2 py-4 text-[17px] font-extrabold"
+                className="clinical-cta flex w-full items-center justify-center gap-2 py-4 text-[16px] font-extrabold"
               >
                 <Play className="h-5 w-5 fill-current" />
                 <span>{locale === 'tr' ? 'Anladım, Başlat!' : 'Got It, Start Training'}</span>
@@ -653,22 +740,63 @@ export const ArenaGameModal: React.FC<ArenaGameModalProps> = ({
                 onCompleteGame={handleGameComplete}
               />
             )}
+            {gameId === 'N_BACK_STREAM' && (
+              <NBackStreamGame
+                key={seed}
+                level={activeTier}
+                variantSeed={seed}
+                locale={locale}
+                onCompleteGame={handleGameComplete}
+              />
+            )}
+            {gameId === 'VISUAL_SEARCH' && (
+              <VisualSearchGame
+                key={seed}
+                level={activeTier}
+                variantSeed={seed}
+                locale={locale}
+                onCompleteGame={handleGameComplete}
+              />
+            )}
+            {gameId === 'PATTERN_MATRIX' && (
+              <PatternMatrixGame
+                key={seed}
+                level={activeTier}
+                variantSeed={seed}
+                locale={locale}
+                onCompleteGame={handleGameComplete}
+              />
+            )}
+            {gameId === 'RHYTHM_PACER' && (
+              <RhythmPacerGame
+                key={seed}
+                level={activeTier}
+                variantSeed={seed}
+                locale={locale}
+                onCompleteGame={handleGameComplete}
+              />
+            )}
           </>
         )}
 
         {/* STAGE 3: CLINICAL POST-SESSION SUMMARY */}
         {stage === 'RESULT' && result && (
           <>
-            <main className="my-auto py-4">
+            <main className="my-auto py-3">
               <div className="clinical-card p-6 text-center">
-                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-optimalSoft text-optimal">
-                  <CheckCircle2 className="h-9 w-9" />
+                <div className="mx-auto flex h-15 w-15 items-center justify-center rounded-full bg-optimalSoft p-3.5 text-optimal">
+                  <CheckCircle2 className="h-8 w-8" />
                 </div>
 
-                <h2 className="mt-3 text-[24px] font-extrabold text-ink">
-                  {locale === 'tr' ? 'Egzersiz Tamamlandı' : 'Training Complete'}
+                <div className="mt-2.5 inline-flex items-center gap-1 rounded-full bg-accentSoft px-3 py-0.5 text-[11px] font-extrabold text-accent">
+                  <Brain className="h-3 w-3" />
+                  <span>{meta.neuralTarget[locale]}</span>
+                </div>
+
+                <h2 className="mt-2 text-[23px] font-extrabold text-ink">
+                  {locale === 'tr' ? 'Terapi Modülü Tamamlandı' : 'Therapy Module Complete'}
                 </h2>
-                <p className="mt-1 text-xs font-semibold text-muted">
+                <p className="mt-0.5 text-xs font-semibold text-muted">
                   {meta.title[locale]}
                 </p>
 
@@ -680,15 +808,15 @@ export const ArenaGameModal: React.FC<ArenaGameModalProps> = ({
                 </div>
 
                 <div
-                  className={`mt-5 grid gap-3 rounded-2xl bg-surface p-4 ${
+                  className={`mt-4 grid gap-3 rounded-2xl bg-surface p-3.5 ${
                     result.medianRtMs !== undefined ? 'grid-cols-3' : 'grid-cols-2'
                   }`}
                 >
                   <div>
                     <div className="text-xs font-bold text-muted">
-                      {locale === 'tr' ? 'Skor' : 'Score'}
+                      {locale === 'tr' ? 'Performans' : 'Score'}
                     </div>
-                    <div className="clinical-metric mt-0.5 text-[20px] font-extrabold text-ink">
+                    <div className="clinical-metric mt-0.5 text-[19px] font-extrabold text-ink">
                       {result.scorePoints}
                     </div>
                   </div>
@@ -696,16 +824,16 @@ export const ArenaGameModal: React.FC<ArenaGameModalProps> = ({
                     <div className="text-xs font-bold text-muted">
                       {locale === 'tr' ? 'Süre' : 'Duration'}
                     </div>
-                    <div className="clinical-metric mt-0.5 text-[20px] font-extrabold text-accent">
+                    <div className="clinical-metric mt-0.5 text-[19px] font-extrabold text-accent">
                       {result.durationSec} {locale === 'tr' ? 'sn' : 's'}
                     </div>
                   </div>
                   {result.medianRtMs !== undefined && (
                     <div>
                       <div className="text-xs font-bold text-muted">
-                        {locale === 'tr' ? 'Medyan Tepki' : 'Median RT'}
+                        {locale === 'tr' ? 'Tepki Hızı' : 'Reaction'}
                       </div>
-                      <div className="clinical-metric mt-0.5 text-[20px] font-extrabold text-ink">
+                      <div className="clinical-metric mt-0.5 text-[19px] font-extrabold text-ink">
                         {Math.round(result.medianRtMs)} ms
                       </div>
                     </div>
@@ -714,34 +842,64 @@ export const ArenaGameModal: React.FC<ArenaGameModalProps> = ({
               </div>
             </main>
 
-            <footer className="space-y-2.5">
-              <button
-                type="button"
-                onClick={() => {
-                  void persistAndContinue(false);
-                }}
-                className="clinical-cta flex w-full items-center justify-center gap-2 py-4 text-[16px] font-extrabold"
-              >
-                <span>
-                  {locale === 'tr' ? 'Kaydet ve Devam Et' : 'Save & Continue'}
-                </span>
-                <ArrowRight className="h-5 w-5" />
-              </button>
+            <footer className="space-y-2">
+              {guidedSessionStep?.hasNext && onAdvanceGuidedSession ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void persistAndContinue('NEXT_STEP');
+                    }}
+                    className="clinical-cta flex w-full items-center justify-center gap-2 py-4 text-[15.5px] font-extrabold"
+                  >
+                    <span>
+                      {locale === 'tr'
+                        ? `Sıradaki Terapi Adımına Geç (${guidedSessionStep.current + 1}/${guidedSessionStep.total})`
+                        : `Continue to Next Step (${guidedSessionStep.current + 1}/${guidedSessionStep.total})`}
+                    </span>
+                    <ArrowRight className="h-5 w-5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void persistAndContinue('CLOSE');
+                    }}
+                    className="w-full rounded-2xl border border-hairline bg-card py-3 text-xs font-extrabold text-ink"
+                  >
+                    {locale === 'tr' ? 'Kaydet ve Ana Sayfaya Dön' : 'Save & Continue'}
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void persistAndContinue('CLOSE');
+                    }}
+                    className="clinical-cta flex w-full items-center justify-center gap-2 py-4 text-[16px] font-extrabold"
+                  >
+                    <span>
+                      {locale === 'tr' ? 'Kaydet ve Devam Et' : 'Save & Continue'}
+                    </span>
+                    <ArrowRight className="h-5 w-5" />
+                  </button>
 
-              <button
-                type="button"
-                onClick={() => {
-                  void persistAndContinue(true);
-                }}
-                className="flex w-full items-center justify-center gap-2 rounded-2xl border border-hairline bg-card py-3.5 text-[14.5px] font-extrabold text-ink shadow-sm"
-              >
-                <RotateCcw className="h-4 w-4 text-accent" />
-                <span>
-                  {locale === 'tr'
-                    ? 'Farklı Varyasyonla Tekrarla'
-                    : 'Run Another Variant'}
-                </span>
-              </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void persistAndContinue('REPLAY');
+                    }}
+                    className="flex w-full items-center justify-center gap-2 rounded-2xl border border-hairline bg-card py-3 text-[13.5px] font-extrabold text-ink shadow-sm"
+                  >
+                    <RotateCcw className="h-4 w-4 text-accent" />
+                    <span>
+                      {locale === 'tr'
+                        ? 'Yeni Varyasyonla Tekrarla'
+                        : 'Run Another Variant'}
+                    </span>
+                  </button>
+                </>
+              )}
             </footer>
           </>
         )}

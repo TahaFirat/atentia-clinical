@@ -1846,7 +1846,7 @@ export default defineTests([
       try {
         for (const tabId of ['PROTOCOL', 'EXERCISES', 'RCI_CHART', 'SETTINGS', 'SHIELD']) {
           await page.evalJs((t) => {
-            const rx = new RegExp(`^(${t === 'SHIELD' ? 'Shield' : t === 'PROTOCOL' ? 'Today' : t === 'EXERCISES' ? 'Games' : t === 'RCI_CHART' ? 'Stats' : 'Profile'})$`, 'i');
+            const rx = new RegExp(`^(${t === 'SHIELD' ? 'Shield' : t === 'PROTOCOL' ? 'Home' : t === 'EXERCISES' ? 'Games' : t === 'RCI_CHART' ? 'Stats' : 'Profile'})$`, 'i');
             const btn = Array.from(document.querySelectorAll('nav button')).find((b) => rx.test((b.innerText || '').trim()));
             btn?.click();
             btn?.click();

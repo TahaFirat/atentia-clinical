@@ -1240,7 +1240,7 @@ export default defineTests([
     id: 'T1-F10-01',
     tier: 1,
     feature: 'F10',
-    title: 'Games tab lists all 16 trainings and exact 5 category subset counts (5+3+4+3+1=16)',
+    title: 'Games tab lists all 20 trainings and exact 5 category subset counts (6+4+4+4+2=20)',
     needsBrowser: true,
     fn: async ({ baseUrl, browser }) => {
       const page = await openDashboardFresh(browser, baseUrl, { locale: 'en', tab: 'EXERCISES' });
@@ -1252,13 +1252,13 @@ export default defineTests([
             ).length
           );
 
-        assertEqual(await countCards(), 16, 'All (16) should display 16 trainings');
+        assertEqual(await countCards(), 20, 'All (20) should display 20 trainings');
         const expected = [
-          { pill: /^Attention$/i, count: 5 },
-          { pill: /^Memory$/i, count: 3 },
+          { pill: /^Attention$/i, count: 6 },
+          { pill: /^Memory$/i, count: 4 },
           { pill: /^Speed$/i, count: 4 },
-          { pill: /^Agility$/i, count: 3 },
-          { pill: /^Calm & Timer$/i, count: 1 },
+          { pill: /^Agility$/i, count: 4 },
+          { pill: /^Calm & Timer$/i, count: 2 },
         ];
         let sum = 0;
         for (const cat of expected) {
@@ -1267,7 +1267,7 @@ export default defineTests([
           assertEqual(n, cat.count, `Category ${cat.pill} card count mismatch`);
           sum += n;
         }
-        assertEqual(sum, 16, 'Sum of 5 categories must equal 16');
+        assertEqual(sum, 20, 'Sum of 5 categories must equal 20');
         await assertZeroRuntimeErrors(page, 'T1-F10-01');
       } finally {
         await page.close();
@@ -1843,15 +1843,15 @@ export default defineTests([
     id: 'T1-F12-02',
     tier: 1,
     feature: 'F12',
-    title: 'EN locale has zero Turkish leaks and accurately cites 16 trainings (never 12)',
+    title: 'EN locale has zero Turkish leaks and accurately cites 20 trainings (never 12)',
     needsBrowser: true,
     fn: async ({ baseUrl, browser }) => {
       const page = await openCleanPage(browser, baseUrl);
       try {
         await toggleWelcomeLocale(page, 'en');
         const welcomeTxt = await page.evalJs(() => document.body?.innerText || '');
-        assertNotMatch(welcomeTxt, /\b12\s+(?:Brain|Scientific|Games)/i, 'WELCOME still cites 12 games instead of 16');
-        assertMatch(welcomeTxt, /\b16\b/, 'WELCOME missing 16 trainings count');
+        assertNotMatch(welcomeTxt, /\b12\s+(?:Brain|Scientific|Games)/i, 'WELCOME still cites 12 games instead of 20');
+        assertMatch(welcomeTxt, /\b20\b/, 'WELCOME missing 20 trainings count');
 
         const trLeakRx = /\b(Odak|Kalkan|Günlük|Ücretsiz|Dakika|Bilimsel Yöntem|Oyunlar|Gelişim)\b/;
         assertNotMatch(welcomeTxt, trLeakRx, 'Turkish leak found on EN WELCOME');
@@ -1918,7 +1918,7 @@ export default defineTests([
     id: 'T1-F12-04',
     tier: 1,
     feature: 'F12',
-    title: 'All 16 trainings localize cleanly in EN & TR including ArenaGameModal intro',
+    title: 'All 20 trainings localize cleanly in EN & TR including ArenaGameModal intro',
     needsBrowser: true,
     fn: async ({ baseUrl, browser }) => {
       const page = await openDashboardFresh(browser, baseUrl, { locale: 'en', tab: 'EXERCISES' });
@@ -1928,7 +1928,7 @@ export default defineTests([
             /(Play Now|Start Training|Eğitime Başla|Hemen Oyna)/i.test(c.querySelector('button')?.innerText || c.innerText || '')
           ).length
         );
-        assertEqual(enCount, 16, 'Expected 16 EN localized game cards');
+        assertEqual(enCount, 20, 'Expected 20 EN localized game cards');
 
         await goToDashboardTab(page, 'SETTINGS');
         await page.clickText(/Türkçe/i);
@@ -1938,7 +1938,7 @@ export default defineTests([
             /(Oyna|Başlat|Eğitime Başla|Hemen Oyna)/i.test(c.querySelector('button')?.innerText || '')
           ).length
         );
-        assertEqual(trCount, 16, 'Expected 16 TR localized game cards');
+        assertEqual(trCount, 20, 'Expected 20 TR localized game cards');
         await page.clickText(/(Oyna|Başlat|Eğitime Başla|Hemen Oyna)/i, {
           selector: 'div.app-card button, div.clinical-card button',
           index: 0,

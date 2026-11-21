@@ -106,7 +106,7 @@ export default defineTests([
         await toggleWelcomeLocale(page, 'en');
         assertEqual(await page.evalJs(() => document.documentElement.lang), 'en', '<html lang> not en');
         const welcomeTxt = await page.evalJs(() => document.body?.innerText || '');
-        assertMatch(welcomeTxt, /\b16\b/, 'WELCOME should cite 16 trainings');
+        assertMatch(welcomeTxt, /\b20\b/, 'WELCOME should cite 20 trainings');
         await page.clickText('25-34', { exact: true });
 
         await page.clickText(/Start Initial Focus Test/i);
@@ -319,17 +319,17 @@ export default defineTests([
     id: 'T4-04',
     tier: 4,
     feature: 'F6+F7+F8+F10+F12+F14',
-    title: 'All 16 Attention Trainings Discovery, 5-Category Filtering & Multi-Game Completion Loop',
+    title: 'All 20 Attention Trainings Discovery, 5-Category Filtering & Multi-Game Completion Loop',
     needsBrowser: true,
     fn: async ({ baseUrl, browser }) => {
       const page = await openDashboardFresh(browser, baseUrl, { locale: 'en', tab: 'EXERCISES' });
       try {
         const categories = [
-          { pill: /^Attention$/i, expected: 5 },
-          { pill: /^Memory$/i, expected: 3 },
+          { pill: /^Attention$/i, expected: 6 },
+          { pill: /^Memory$/i, expected: 4 },
           { pill: /^Speed$/i, expected: 4 },
-          { pill: /^Agility$/i, expected: 3 },
-          { pill: /^Calm & Timer$/i, expected: 1 },
+          { pill: /^Agility$/i, expected: 4 },
+          { pill: /^Calm & Timer$/i, expected: 2 },
         ];
         for (const cat of categories) {
           await page.clickText(cat.pill);
@@ -340,7 +340,7 @@ export default defineTests([
           );
           assertEqual(count, cat.expected, `Category ${cat.pill} count mismatch`);
         }
-        await page.clickText(/All \(16\)/i);
+        await page.clickText(/All \(20\)/i);
 
         // Complete 1 training from each of the 5 categories
         const loop = [

@@ -152,8 +152,8 @@ export const TransparencyPaywallScreen: React.FC<TransparencyPaywallScreenProps>
               {report
                 ? t.paywall.subheadline
                 : isTr
-                  ? 'Uygulama Kalkanı, odak sesleri ve 16 bilimsel zihin egzersizinin tamamını 3 gün ücretsiz dene.'
-                  : 'Try OS App Shield, focus soundscapes, and all 16 brain trainings free for 3 days.'}
+                  ? 'Uygulama Kalkanı, odak sesleri ve 20 terapötik zihin egzersizinin tamamını 3 gün ücretsiz dene.'
+                  : 'Try OS App Shield, focus soundscapes, and all 20 cognitive therapy trainings free for 3 days.'}
             </p>
 
             {/* Personalized Assessment Snapshot Strip (or 3-in-1 Summary when opened before assessment) */}
@@ -205,10 +205,10 @@ export const TransparencyPaywallScreen: React.FC<TransparencyPaywallScreenProps>
                 </div>
                 <div>
                   <div className="text-[10px] font-bold text-slate-300">
-                    {isTr ? 'Antrenman' : 'Trainings'}
+                    {isTr ? 'Terapi' : 'Therapy'}
                   </div>
                   <div className="mt-0.5 text-[12.5px] font-extrabold text-sky-300">
-                    {isTr ? '16 Egzersiz' : '16 Drills'}
+                    {isTr ? '20 Modül' : '20 Modules'}
                   </div>
                 </div>
               </div>
@@ -239,13 +239,13 @@ export const TransparencyPaywallScreen: React.FC<TransparencyPaywallScreenProps>
                   <Gamepad2 className="h-4 w-4" />
                 </div>
                 <span className="text-[12.5px] font-extrabold leading-tight text-ink">
-                  {isTr ? '16 Zihin Egzersizi' : '16 Brain Trainings'}
+                  {isTr ? '20 Terapötik Egzersiz' : '20 Therapy Trainings'}
                 </span>
               </div>
               <p className="mt-1.5 text-[11.5px] font-medium leading-snug text-muted">
                 {isTr
-                  ? 'Dikkat, hafıza, tepki hızı ve 21 günlük kişisel plan.'
-                  : 'Attention, memory, speed drills & 21-day personal plan.'}
+                  ? '3 aşamalı günlük terapi seansı ve 21 günlük kişisel plan.'
+                  : 'Guided 3-step daily therapy & 21-day personal plan.'}
               </p>
             </div>
           </section>

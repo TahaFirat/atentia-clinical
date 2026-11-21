@@ -18,7 +18,11 @@ export type ExerciseType =
   | 'COLOR_CASCADE'
   | 'DIGIT_SPAN'
   | 'PERIPHERAL_RADAR'
-  | 'FOCUS_STUDIO';
+  | 'FOCUS_STUDIO'
+  | 'N_BACK_STREAM'
+  | 'VISUAL_SEARCH'
+  | 'PATTERN_MATRIX'
+  | 'RHYTHM_PACER';
 
 export type ArenaGameId =
   | 'SCHULTE_GRID'
@@ -36,7 +40,11 @@ export type ArenaGameId =
   | 'COLOR_CASCADE'
   | 'DIGIT_SPAN'
   | 'PERIPHERAL_RADAR'
-  | 'FOCUS_STUDIO';
+  | 'FOCUS_STUDIO'
+  | 'N_BACK_STREAM'
+  | 'VISUAL_SEARCH'
+  | 'PATTERN_MATRIX'
+  | 'RHYTHM_PACER';
 
 export type ArenaCategoryKey =
   | 'ALL'

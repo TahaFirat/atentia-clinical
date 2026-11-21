@@ -207,8 +207,12 @@ jobs:
               prof_content = None
               for p in pr.json().get('data', []):
                   if p['attributes'].get('name') == profile_name and p['attributes'].get('profileState') == 'ACTIVE':
-                      prof_content = p['attributes']['profileContent']
-                      break
+                      candidate = p['attributes']['profileContent']
+                      if b'com.apple.developer.family-controls' in base64.b64decode(candidate):
+                          prof_content = candidate
+                          break
+                      else:
+                          requests.delete(f"https://api.appstoreconnect.apple.com/v1/profiles/{p['id']}", headers=headers)
 
               if not prof_content:
                   # Remove invalid stale profile with same name if any
@@ -343,6 +347,25 @@ jobs:
           fi
 
           ls -lh "$RUNNER_TEMP/export/"*.ipa
+
+          echo "=== Verifying Signed IPA Entitlements (App + 3 Screen Time Extensions) ==="
+          VERIFY_DIR="$RUNNER_TEMP/ipa_verify"
+          rm -rf "$VERIFY_DIR" && mkdir -p "$VERIFY_DIR"
+          unzip -q "$(ls "$RUNNER_TEMP/export/"*.ipa | head -n 1)" -d "$VERIFY_DIR"
+          for BIN in \
+            "$VERIFY_DIR/Payload/App.app" \
+            "$VERIFY_DIR/Payload/App.app/PlugIns/DeviceActivityMonitorExtension.appex" \
+            "$VERIFY_DIR/Payload/App.app/PlugIns/ShieldConfigurationExtension.appex" \
+            "$VERIFY_DIR/Payload/App.app/PlugIns/ShieldActionExtension.appex"; do
+            echo "--- Checking entitlements on $(basename "$BIN") ---"
+            ENT_XML=$(codesign -d --entitlements :- "$BIN" 2>/dev/null || true)
+            echo "$ENT_XML"
+            if ! echo "$ENT_XML" | grep -q "com.apple.developer.family-controls"; then
+              echo "::error::Missing com.apple.developer.family-controls on $(basename "$BIN")!"
+              exit 1
+            fi
+          done
+          rm -rf "$VERIFY_DIR"
 
       - name: 7. Upload Signed IPA to App Store Connect via xcrun altool
         run: |

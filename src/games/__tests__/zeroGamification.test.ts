@@ -18,14 +18,22 @@ function collectStrings(obj: unknown): string[] {
 describe('Zero Gamification Invariants (F6)', () => {
   it('removes getXpRankTitle and gamified mutator/level metadata from gameCatalog', () => {
     expect('getXpRankTitle' in gameCatalog).toBe(false);
-    expect(gameCatalog.ARENA_GAMES).toHaveLength(16);
+    expect(gameCatalog.ARENA_GAMES).toHaveLength(20);
 
     for (const game of gameCatalog.ARENA_GAMES) {
+      expect(game.neuralTarget.tr.length).toBeGreaterThan(3);
+      expect(game.neuralTarget.en.length).toBeGreaterThan(3);
+      expect(game.realWorldBenefit.tr.length).toBeGreaterThan(8);
+      expect(game.realWorldBenefit.en.length).toBeGreaterThan(8);
       const texts = [
         game.title.en,
         game.title.tr,
         game.tagline.en,
         game.tagline.tr,
+        game.neuralTarget.en,
+        game.neuralTarget.tr,
+        game.realWorldBenefit.en,
+        game.realWorldBenefit.tr,
         game.howToPlay.en,
         game.howToPlay.tr,
         ...game.mutatorBadges.en,
